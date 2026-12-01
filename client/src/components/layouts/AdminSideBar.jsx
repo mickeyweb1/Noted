@@ -91,8 +91,8 @@ export default function AdminSideBar() {
   };
 
   return (
-    <aside className="hidden md:flex md:relative md:z-20 md:h-full md:w-64 md:shrink-0 md:flex-col border-r border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-      {/* Logo and branding */}
+    <aside className="hidden lg:flex lg:relative lg:z-20 lg:h-full lg:w-64 lg:shrink-0 lg:flex-col border-r border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+        {/* Logo and branding */}
       <div className="flex h-16 shrink-0 items-center gap-3 border-b border-gray-200 px-6 dark:border-gray-800">
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-white shadow-sm">
           <Building2 className="h-5 w-5" />
