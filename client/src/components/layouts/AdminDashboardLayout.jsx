@@ -13,10 +13,9 @@ export default function AdminDashboardLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <AdminTopBar />
 
-        <main className="min-h-0 flex-1 overflow-y-auto scroll-smooth">
-          {/* Extra bottom padding keeps content clear of the fixed mobile nav. */}
-          <div className="p-4 pb-28 md:p-6 md:pb-6 lg:p-8">
-            <Outlet />
+     <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto scroll-smooth">
+  <div className="min-w-0 p-4 pb-28 md:p-6 md:pb-6 lg:p-8">
+              <Outlet />
           </div>
         </main>
       </div>
