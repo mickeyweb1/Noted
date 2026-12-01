@@ -20,16 +20,36 @@ export default function ManagePlans() {
   }, []);
 
   const fetchUsers = async () => {
-    try {
-      // ✅ Explicitly ask for up to 100 users so no one is hidden
-      const res = await api.get("/admin/super/users?limit=100");
-      if (res.data.success) setUsers(res.data.data);
-    } catch (err) {
-      console.error("Failed to fetch users:", err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  setIsLoading(true);
+
+  try {
+    const allUsers = [];
+    let page = 1;
+    let totalPages = 1;
+
+    do {
+      const res = await api.get(
+        `/admin/super/users?page=${page}&limit=500`
+      );
+
+      if (!res.data.success) {
+        throw new Error("Failed to load users.");
+      }
+
+      allUsers.push(...(res.data.data || []));
+
+      totalPages = Number(res.data.pagination?.pages) || 1;
+      page += 1;
+    } while (page <= totalPages);
+
+    setUsers(allUsers);
+  } catch (err) {
+    console.error("Failed to fetch users:", err);
+    alert(err.response?.data?.message || "Failed to load users.");
+  } finally {
+    setIsLoading(false);
+  }
+};
 
   const openActivationModal = (user) => {
     const defaultPlan = user.role === "school_admin" ? "school_owner" : "pro";
