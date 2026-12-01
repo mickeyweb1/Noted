@@ -100,7 +100,13 @@ export const activateUserPlan = async (req, res, next) => {
     }
     if (isSchoolPlan) {
       set.isSchoolOwner = true;
-      set.maxTeachersAllowed = Math.max(target.maxTeachersAllowed || 0, PLANS[newPlan].teachers);
+        set.maxTeachersAllowed =
+  sameTier && live
+    ? Math.max(
+        target.maxTeachersAllowed || 0,
+        PLANS[newPlan].teachers
+      )
+    : PLANS[newPlan].teachers;
     }
 
     const ref = reference ? `manual_${reference}` : null;
