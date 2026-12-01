@@ -229,13 +229,12 @@ export function registerKahootGame(io) {
   };
 
 const buildLeaderboard = async (quizId) => {
-  // Only include students who have completed the entire quiz.
+  // Include students who have answered at least one question.
   const attempts = await KahootAttempt.find({
     quiz: quizId,
-    status: 'completed',
-    completedAt: { $ne: null },
+    "answers.0": { $exists: true },
   })
-    .select('_id studentName score correctCount answers completedAt')
+    .select("_id studentName score correctCount answers status")
     .lean();
 
   const ranked = attempts.map((attempt) => ({
@@ -243,22 +242,21 @@ const buildLeaderboard = async (quizId) => {
     name: attempt.studentName,
     score: Number(attempt.score) || 0,
     correctCount: Number(attempt.correctCount) || 0,
-    status: 'completed',
-
+    status: attempt.status,
     timeTaken: (attempt.answers || []).reduce(
       (total, answer) =>
         total + (Number(answer.timeTakenMs) || 0),
-      0,
+      0
     ),
   }));
 
-  // Highest score first.
-  // Tie-break: correct answers, then fastest total time.
-  ranked.sort((a, b) =>
-    b.score - a.score ||
-    b.correctCount - a.correctCount ||
-    a.timeTaken - b.timeTaken ||
-    a.name.localeCompare(b.name)
+  // Rank by points earned so far, not final quiz score.
+  ranked.sort(
+    (a, b) =>
+      b.score - a.score ||
+      b.correctCount - a.correctCount ||
+      a.timeTaken - b.timeTaken ||
+      a.name.localeCompare(b.name)
   );
 
   return ranked.map((player, index) => ({
@@ -835,8 +833,26 @@ const recordAnswer = async (attemptId, selectedIndex, timedOut = false) => {
       }
     }
     socket.emit('joined', studentSnapshot(attempt, latestQuiz));
-    if (attempt.status === 'in_progress') scheduleAttemptTimer(attempt);
-    if (attempt.status === 'feedback') scheduleAttemptTimer(attempt);
+
+const rankedLeaderboard = await buildLeaderboard(latestQuiz._id);
+
+const myStanding = rankedLeaderboard.find(
+  (player) => player.attemptId === String(attempt._id)
+);
+
+const leaderboard = rankedLeaderboard.map(
+  ({ attemptId, ...player }) => player
+);
+
+socket.emit('leaderboard_update', {
+  leaderboard,
+  rank: myStanding?.rank ?? null,
+});
+
+if (attempt.status === 'in_progress') {
+  scheduleAttemptTimer(attempt);
+}
+         if (attempt.status === 'feedback') scheduleAttemptTimer(attempt);
     await emitHostState(latestQuiz._id);
   };
 
