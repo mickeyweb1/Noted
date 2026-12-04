@@ -14,7 +14,7 @@ export default function AdminDashboardLayout() {
         <AdminTopBar />
 
      <main className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto scroll-smooth">
-  <div className="min-w-0 p-4 pb-28 md:p-6 md:pb-6 lg:p-8">
+ <div className="min-w-0 p-4 pb-28 md:p-6 md:pb-28 lg:p-8 lg:pb-8">
               <Outlet />
           </div>
         </main>
