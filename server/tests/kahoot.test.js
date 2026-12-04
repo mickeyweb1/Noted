@@ -5,7 +5,12 @@ import { KahootAttempt } from '../models/KahootAttempt.js';
 import { QuizSubmission } from '../models/QuizSubmission.js';
 import { User } from '../models/User.js';
 import { Organization } from '../models/Organization.js';
-import { makeAccessCode, verifyHost,   buildProgressLeaderboard, } from '../sockets/kahoot.js';
+import {
+  makeAccessCode,
+  verifyHost,
+  buildProgressLeaderboard,
+  getAnsweredThrough,
+} from "../sockets/kahoot.js";
 
 test('Kahoot access-code generation creates unique individual codes', () => {
   const used = new Set();
@@ -14,6 +19,22 @@ test('Kahoot access-code generation creates unique individual codes', () => {
   assert.equal(codes.length, 5);
   assert.equal(new Set(codes).size, 5);
   assert.ok(codes.every((code) => /^K-[A-Z2-9]{8}$/.test(code)));
+});
+
+test("Kahoot viewer progress is based on answered questions", () => {
+  const viewer = {
+    answers: [
+      { questionIndex: 0, points: 800 },
+      { questionIndex: 1, points: 700 },
+    ],
+  };
+
+  assert.equal(getAnsweredThrough(viewer), 1);
+
+  assert.equal(
+    getAnsweredThrough({ answers: [] }),
+    -1
+  );
 });
 
 test("Kahoot leaderboard only shows scores up to the viewer's question", () => {
