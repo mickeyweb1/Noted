@@ -39,28 +39,22 @@ const attemptRoom = (attemptId) => `kahoot:attempt:${attemptId}`;
 const hostRoom = (quizId) => `kahoot:${quizId}:host`;
 const hostSocketKey = (quizId) => String(quizId);
 
-// Get the highest question the student has actually answered.
+// ---- LEADERBOARD HELPERS START (pure functions, no database or socket access) ----
+
+// Highest question index this student has actually answered (-1 if none).
 export const getAnsweredThrough = (attempt) => {
-  const answers = Array.isArray(attempt?.answers)
-    ? attempt.answers
-    : [];
+  const answers = Array.isArray(attempt?.answers) ? attempt.answers : [];
 
   return answers.reduce((highest, answer) => {
     const index = Number(answer?.questionIndex);
-
-    if (!Number.isInteger(index) || index < 0) {
-      return highest;
-    }
-
+    if (!Number.isInteger(index) || index < 0) return highest;
     return Math.max(highest, index);
   }, -1);
 };
 
-// Build a leaderboard using only answers up to the viewer's progress.
-export const buildProgressLeaderboard = (
-  attempts = [],
-  throughQuestionIndex
-) => {
+// Ranks everybody using ONLY answers up to `throughQuestionIndex`.
+// Later answers of fast students stay hidden until the viewer reaches those questions.
+export const buildProgressLeaderboard = (attempts = [], throughQuestionIndex) => {
   if (
     !Array.isArray(attempts) ||
     !Number.isInteger(throughQuestionIndex) ||
@@ -71,123 +65,75 @@ export const buildProgressLeaderboard = (
 
   const ranked = attempts
     .map((attempt) => {
-      const answers = Array.isArray(attempt.answers)
-        ? attempt.answers
-        : [];
+      const answers = Array.isArray(attempt?.answers) ? attempt.answers : [];
 
       const visibleAnswers = answers.filter((answer) => {
         const index = Number(answer?.questionIndex);
-
-        return (
-          Number.isInteger(index) &&
-          index >= 0 &&
-          index <= throughQuestionIndex
-        );
+        return Number.isInteger(index) && index >= 0 && index <= throughQuestionIndex;
       });
 
-      // Students without an answer are not ranked.
-      if (visibleAnswers.length === 0) {
-        return null;
-      }
-
-      return {
-        attemptId: String(attempt._id),
-        name: String(attempt.studentName || "Student"),
-
-        score: visibleAnswers.reduce(
-          (total, answer) =>
-            total + (Number(answer.points) || 0),
-          0
-        ),
-
-        correctCount: visibleAnswers.reduce(
-          (total, answer) =>
-            total + (answer.isCorrect === true ? 1 : 0),
-          0
-        ),
-
-        status: attempt.status,
-
-        timeTaken: visibleAnswers.reduce(
-          (total, answer) =>
-            total + (Number(answer.timeTakenMs) || 0),
-          0
-        ),
-      };
-    })
-    .filter(Boolean);
-
-  // Highest score first.
-  // Tie-break: most correct answers, then fastest time.
-  ranked.sort(
-    (a, b) =>
-      b.score - a.score ||
-      b.correctCount - a.correctCount ||
-      a.timeTaken - b.timeTaken ||
-      a.name.localeCompare(b.name)
-  );
-
-  return ranked.map((player, index) => ({
-    ...player,
-    rank: index + 1,
-  }));
-};
-
-// Build a leaderboard using scores only up to the viewer's progress.
-export const buildProgressLeaderboard = (attempts, throughQuestionIndex) => {
-  if (
-    !Number.isInteger(throughQuestionIndex) ||
-    throughQuestionIndex < 0
-  ) {
-    return [];
-  }
-
-  const ranked = attempts
-    .map((attempt) => {
-      const visibleAnswers = (attempt.answers || []).filter(
-        (answer) =>
-          Number.isInteger(Number(answer.questionIndex)) &&
-          Number(answer.questionIndex) <= throughQuestionIndex
-      );
-
-      // Do not rank students who have not answered anything yet.
+      // Students who have not answered anything yet are not ranked.
       if (visibleAnswers.length === 0) return null;
 
       return {
         attemptId: String(attempt._id),
-        name: attempt.studentName,
+        name: String(attempt.studentName || 'Student'),
         score: visibleAnswers.reduce(
           (total, answer) => total + (Number(answer.points) || 0),
-          0
+          0,
         ),
         correctCount: visibleAnswers.reduce(
-          (total, answer) => total + (answer.isCorrect ? 1 : 0),
-          0
+          (total, answer) => total + (answer.isCorrect === true ? 1 : 0),
+          0,
         ),
         status: attempt.status,
         timeTaken: visibleAnswers.reduce(
-          (total, answer) =>
-            total + (Number(answer.timeTakenMs) || 0),
-          0
+          (total, answer) => total + (Number(answer.timeTakenMs) || 0),
+          0,
         ),
       };
     })
     .filter(Boolean);
 
-  // Keep the existing ranking and tie-break rules.
+  // Highest score first. Tie-break: most correct answers, then fastest time, then name.
   ranked.sort(
     (a, b) =>
       b.score - a.score ||
       b.correctCount - a.correctCount ||
       a.timeTaken - b.timeTaken ||
-      a.name.localeCompare(b.name)
+      a.name.localeCompare(b.name),
   );
 
-  return ranked.map((player, index) => ({
-    ...player,
-    rank: index + 1,
-  }));
+  return ranked.map((player, index) => ({ ...player, rank: index + 1 }));
 };
+
+// Leaderboard for ONE viewer, capped at the question that viewer has reached.
+// `cache` lets many viewers at the same progress share one ranking calculation.
+export const getLeaderboardForViewer = (attempts, viewerId, cache = new Map()) => {
+  const id = String(viewerId);
+  const viewer = attempts.find((attempt) => String(attempt._id) === id);
+
+  if (!viewer) return { leaderboard: [], rank: null };
+
+  const progressIndex = getAnsweredThrough(viewer);
+
+  if (!cache.has(progressIndex)) {
+    cache.set(progressIndex, buildProgressLeaderboard(attempts, progressIndex));
+  }
+
+  const ranked = cache.get(progressIndex);
+  const myStanding = ranked.find((player) => player.attemptId === id);
+
+  // Never send internal MongoDB attempt IDs to students. `isMe` lets the UI highlight the row.
+  const leaderboard = ranked.map(({ attemptId, ...player }) => ({
+    ...player,
+    isMe: attemptId === id,
+  }));
+
+  return { leaderboard, rank: myStanding?.rank ?? null };
+};
+
+// ---- LEADERBOARD HELPERS END ----
 
 const durationMsFor = (quiz) => {
   const raw = Number(quiz.timeLimit) || 20;
@@ -299,13 +245,13 @@ export const verifyHost = async (token, quiz) => {
   }
 
   const organization = await Organization.findOne({
-    adminId: user._id
+    adminId: user._id,
   }).select('_id');
 
   return Boolean(
     organization &&
     creator.schoolId &&
-    String(creator.schoolId) === String(organization._id)
+    String(creator.schoolId) === String(organization._id),
   );
 };
 
@@ -378,66 +324,34 @@ export function registerKahootGame(io) {
     nsp.to(hostRoom(key)).emit('host_state', state);
   };
 
-  // Load all students who have started this quiz.
-// We need their individual answers, not their full accumulated scores.
-const loadLeaderboardAttempts = async (quizId) => {
-  return KahootAttempt.find({
+  // Load every student who has started this quiz. We need their individual
+  // answers (not their accumulated totals) to rebuild scores question by question.
+  const loadLeaderboardAttempts = async (quizId) => KahootAttempt.find({
     quiz: quizId,
     startedAt: { $ne: null },
   })
-    .select("_id studentName status answers")
+    .select('_id studentName status answers')
     .lean();
-};
 
-// Create a leaderboard specifically for one student.
-const getLeaderboardForViewer = (attempts, viewerId) => {
-  const viewer = attempts.find(
-    (attempt) => String(attempt._id) === String(viewerId)
-  );
+  // Push fresh leaderboards to connected students.
+  //  - fromQuestionIndex: a new answer for question N only changes the board of students
+  //    who have already reached question N, so everyone behind them is skipped.
+  //  - skipAttemptId: the student who just answered already received theirs in answer_result.
+  // Offline students are skipped too; they get the right board when they rejoin.
+  const emitLeaderboardUpdates = (attempts, { fromQuestionIndex = 0, skipAttemptId = null } = {}) => {
+    const cache = new Map();
 
-  if (!viewer) {
-    return {
-      leaderboard: [],
-      rank: null,
-    };
-  }
+    for (const viewer of attempts) {
+      const viewerId = String(viewer._id);
+      if (skipAttemptId && viewerId === String(skipAttemptId)) continue;
+      if (!activeAttemptSockets.has(viewerId)) continue;
+      if (getAnsweredThrough(viewer) < fromQuestionIndex) continue;
 
-  // The viewer's latest answered question determines the score limit.
-  const progressIndex = getAnsweredThrough(viewer);
-
-  const ranked = buildProgressLeaderboard(
-    attempts,
-    progressIndex
-  );
-
-  const myStanding = ranked.find(
-    (player) => player.attemptId === String(viewerId)
-  );
-
-  // Never send internal MongoDB attempt IDs to students.
-  const leaderboard = ranked.map(
-    ({ attemptId, ...player }) => player
-  );
-
-  return {
-    leaderboard,
-    rank: myStanding?.rank ?? null,
+      nsp
+        .to(attemptRoom(viewerId))
+        .emit('leaderboard_update', getLeaderboardForViewer(attempts, viewerId, cache));
+    }
   };
-};
-
-// Each student receives rankings capped at their own progress.
-const emitLeaderboardUpdates = (attempts) => {
-  for (const viewer of attempts) {
-    const leaderboardData = getLeaderboardForViewer(
-      attempts,
-      viewer._id
-    );
-
-    nsp
-      .to(attemptRoom(viewer._id))
-      .emit("leaderboard_update", leaderboardData);
-  }
-};
 
   const sendQuestion = (attempt, quiz) => {
     const payload = questionForStudent(quiz, attempt.currentQuestionIndex, attempt);
@@ -541,54 +455,41 @@ const emitLeaderboardUpdates = (attempts) => {
     }
   };
 
-const finishAttempt = async (attempt, quiz) => {
-  if (attempt.status === "completed") return;
+  const finishAttempt = async (attempt, quiz) => {
+    if (attempt.status === 'completed') return;
 
-  clearAttemptTimer(attempt._id);
+    clearAttemptTimer(attempt._id);
 
-  attempt.status = "completed";
-  attempt.completedAt = new Date();
-  attempt.questionEndsAt = null;
-  attempt.feedbackEndsAt = null;
-  attempt.lastSeenAt = new Date();
+    attempt.status = 'completed';
+    attempt.completedAt = new Date();
+    attempt.questionEndsAt = null;
+    attempt.feedbackEndsAt = null;
+    attempt.lastSeenAt = new Date();
 
-  await attempt.save();
+    await attempt.save();
 
-  // Save the student's final result.
-  try {
-    await saveSubmission(attempt, quiz);
-  } catch (error) {
-    console.error(
-      "[Kahoot] Result save failed; it will be retried on the next sync:",
-      error.message
-    );
-  }
+    // Save the student's final result. A failure here is retried automatically every 15s.
+    try {
+      await saveSubmission(attempt, quiz);
+    } catch (error) {
+      console.error('[Kahoot] Result save failed; it will be retried automatically:', error.message);
+    }
 
-  // Load every started student's answers.
-  const leaderboardAttempts = await loadLeaderboardAttempts(
-    quiz._id
-  );
+    // The scores of other students did not change here (they changed when each answer was
+    // recorded), so only the finishing student needs a final leaderboard.
+    const leaderboardAttempts = await loadLeaderboardAttempts(quiz._id);
+    const leaderboardData = getLeaderboardForViewer(leaderboardAttempts, attempt._id);
 
-  // Calculate this student's leaderboard using their own progress.
-  const leaderboardData = getLeaderboardForViewer(
-    leaderboardAttempts,
-    attempt._id
-  );
+    nsp.to(attemptRoom(attempt._id)).emit('attempt_finished', {
+      score: attempt.score,
+      correctCount: attempt.correctCount,
+      totalQuestions: quiz.questions.length,
+      completedAt: attempt.completedAt,
+      ...leaderboardData,
+    });
 
-  // Send the final result and leaderboard.
-  nsp.to(attemptRoom(attempt._id)).emit("attempt_finished", {
-    score: attempt.score,
-    correctCount: attempt.correctCount,
-    totalQuestions: quiz.questions.length,
-    completedAt: attempt.completedAt,
-    ...leaderboardData,
-  });
-
-  // Every other student receives a leaderboard limited to their own progress.
-  emitLeaderboardUpdates(leaderboardAttempts);
-
-  await emitHostState(quiz._id);
-};
+    await emitHostState(quiz._id);
+  };
 
   const scheduleAttemptTimer = (attempt) => {
     clearAttemptTimer(attempt._id);
@@ -629,203 +530,179 @@ const finishAttempt = async (attempt, quiz) => {
     return attempt;
   };
 
-const recordAnswer = async (attemptId, selectedIndex, timedOut = false) => {
-  const attempt = await KahootAttempt.findById(attemptId);
+  const recordAnswer = async (attemptId, selectedIndex, timedOut = false) => {
+    const attempt = await KahootAttempt.findById(attemptId);
 
-  if (!attempt || attempt.status !== 'in_progress') {
-    return null;
-  }
-
-  const quiz = await Quiz.findById(attempt.quiz);
-
-  if (!quiz) return null;
-
-  const questionIndex = attempt.currentQuestionIndex;
-  const question = quiz.questions[questionIndex];
-
-  if (!question) return null;
-
-  const now = new Date();
-
-  const deadline = attempt.questionEndsAt
-    ? new Date(attempt.questionEndsAt).getTime()
-    : 0;
-
-  if (!deadline) return null;
-
-  if (timedOut && deadline > now.getTime()) {
-    return null;
-  }
-
-  if (!timedOut && now.getTime() > deadline + 500) {
-    return null;
-  }
-
-  const duration = durationMsFor(quiz);
-
-  const started = attempt.questionStartedAt
-    ? new Date(attempt.questionStartedAt).getTime()
-    : now.getTime();
-
-  const timeTakenMs = timedOut
-    ? duration
-    : Math.max(0, Math.min(duration, now.getTime() - started));
-
-  const validSelection =
-    Number.isInteger(selectedIndex) &&
-    selectedIndex >= 0 &&
-    selectedIndex < question.options.length;
-
-  const chosenIndex =
-    validSelection && !timedOut ? selectedIndex : null;
-
-  const correctIndex = question.options.findIndex(
-    (option) => option === question.correctAnswer
-  );
-
-  const isCorrect =
-    chosenIndex !== null && chosenIndex === correctIndex;
-
-  const points = isCorrect
-    ? Math.max(
-        100,
-        Math.round(1000 * (1 - timeTakenMs / duration * 0.5))
-      )
-    : 0;
-
-  const nextScore = (attempt.score || 0) + points;
-
-  const nextCorrectCount =
-    (attempt.correctCount || 0) + (isCorrect ? 1 : 0);
-
-  const feedbackEndsAt = new Date(
-    now.getTime() + FEEDBACK_DELAY_MS
-  );
-
-  const answerRecord = {
-    questionId: question._id,
-    questionIndex,
-    selectedIndex: chosenIndex,
-    selectedAnswer:
-      chosenIndex === null ? '' : question.options[chosenIndex],
-    isCorrect,
-    timedOut: Boolean(timedOut),
-    points,
-    timeTakenMs,
-    answeredAt: now
-  };
-
-  const lastResult = {
-    correct: isCorrect,
-    isCorrect,
-    timedOut: Boolean(timedOut),
-    selectedIndex: chosenIndex,
-    correctIndex,
-    selectedAnswer: answerRecord.selectedAnswer,
-    correctAnswer: question.correctAnswer,
-    explanation: question.explanation || '',
-    points,
-    score: nextScore,
-    correctCount: nextCorrectCount,
-    questionIndex,
-    totalQuestions: quiz.questions.length,
-    feedbackEndsAt: feedbackEndsAt.getTime()
-  };
-
-  // One atomic operation prevents a question from being locked
-  // without its corresponding answer being stored.
-  const updated = await KahootAttempt.findOneAndUpdate(
-    {
-      _id: attempt._id,
-      status: 'in_progress',
-      currentQuestionIndex: questionIndex,
-      currentQuestionAnswered: false,
-      questionEndsAt: timedOut
-        ? { $lte: now }
-        : { $gte: new Date(now.getTime() - 500) }
-    },
-    {
-      $set: {
-        currentQuestionAnswered: true,
-        status: 'feedback',
-        feedbackEndsAt,
-        questionEndsAt: null,
-        lastSeenAt: now,
-        lastResult
-      },
-      $push: {
-        answers: answerRecord
-      },
-      $inc: {
-        score: points,
-        correctCount: isCorrect ? 1 : 0
-      }
-    },
-    {
-      new: true,
-      runValidators: true
+    if (!attempt || attempt.status !== 'in_progress') {
+      return null;
     }
-  );
 
-  // Another connection or the timeout handler may have won the race.
-  if (!updated) return null;
+    const quiz = await Quiz.findById(attempt.quiz);
 
-  clearAttemptTimer(updated._id);
+    if (!quiz) return null;
 
+    const questionIndex = attempt.currentQuestionIndex;
+    const question = quiz.questions[questionIndex];
 
-  // Load all started students after the answer has been saved.
-  const leaderboardAttempts = await loadLeaderboardAttempts(
-    quiz._id
-  );
+    if (!question) return null;
 
-  // Calculate the answerer's leaderboard using their own progress.
-  const leaderboardData = getLeaderboardForViewer(
-    leaderboardAttempts,
-    updated._id
-  );
+    const now = new Date();
 
-  // Send the answer result and personal leaderboard.
-  nsp.to(attemptRoom(updated._id)).emit("answer_result", {
-    ...updated.lastResult,
-    ...leaderboardData,
-  });
+    const deadline = attempt.questionEndsAt
+      ? new Date(attempt.questionEndsAt).getTime()
+      : 0;
 
-  // Update each student's leaderboard according to their own progress.
-  emitLeaderboardUpdates(leaderboardAttempts);
+    if (!deadline) return null;
 
-  scheduleAttemptTimer(updated);
+    if (timedOut && deadline > now.getTime()) {
+      return null;
+    }
 
-  await emitHostState(quiz._id);
+    if (!timedOut && now.getTime() > deadline + 500) {
+      return null;
+    }
 
-  return updated;
-};
+    const duration = durationMsFor(quiz);
 
-  // Send the refreshed leaderboard and each student's own rank to every
-  // started attempt in this quiz. Match by attempt ID, never by student name.
-  const allAttempts = await KahootAttempt.find({
-    quiz: quiz._id,
-    startedAt: { $ne: null },
-  })
-    .select('_id')
-    .lean();
+    const started = attempt.questionStartedAt
+      ? new Date(attempt.questionStartedAt).getTime()
+      : now.getTime();
 
-  for (const attempt of allAttempts) {
-    const standing = rankedLeaderboard.find(
-      (player) => player.attemptId === String(attempt._id),
+    const timeTakenMs = timedOut
+      ? duration
+      : Math.max(0, Math.min(duration, now.getTime() - started));
+
+    const validSelection =
+      Number.isInteger(selectedIndex) &&
+      selectedIndex >= 0 &&
+      selectedIndex < question.options.length;
+
+    const chosenIndex =
+      validSelection && !timedOut ? selectedIndex : null;
+
+    const correctIndex = question.options.findIndex(
+      (option) => option === question.correctAnswer,
     );
 
-    nsp.to(attemptRoom(attempt._id)).emit('leaderboard_update', {
-      leaderboard,
-      rank: standing?.rank ?? null,
-    });
-  }
+    const isCorrect =
+      chosenIndex !== null && chosenIndex === correctIndex;
 
-  scheduleAttemptTimer(updated);
+    const points = isCorrect
+      ? Math.max(
+        100,
+        Math.round(1000 * (1 - (timeTakenMs / duration) * 0.5)),
+      )
+      : 0;
 
-  await emitHostState(quiz._id);
+    const nextScore = (attempt.score || 0) + points;
 
-  return updated;
-};
+    const nextCorrectCount =
+      (attempt.correctCount || 0) + (isCorrect ? 1 : 0);
+
+    const feedbackEndsAt = new Date(
+      now.getTime() + FEEDBACK_DELAY_MS,
+    );
+
+    const answerRecord = {
+      questionId: question._id,
+      questionIndex,
+      selectedIndex: chosenIndex,
+      selectedAnswer:
+        chosenIndex === null ? '' : question.options[chosenIndex],
+      isCorrect,
+      timedOut: Boolean(timedOut),
+      points,
+      timeTakenMs,
+      answeredAt: now,
+    };
+
+    const lastResult = {
+      correct: isCorrect,
+      isCorrect,
+      timedOut: Boolean(timedOut),
+      selectedIndex: chosenIndex,
+      correctIndex,
+      selectedAnswer: answerRecord.selectedAnswer,
+      correctAnswer: question.correctAnswer,
+      explanation: question.explanation || '',
+      points,
+      score: nextScore,
+      correctCount: nextCorrectCount,
+      questionIndex,
+      totalQuestions: quiz.questions.length,
+      feedbackEndsAt: feedbackEndsAt.getTime(),
+    };
+
+    // One atomic operation prevents a question from being locked
+    // without its corresponding answer being stored.
+    const updated = await KahootAttempt.findOneAndUpdate(
+      {
+        _id: attempt._id,
+        status: 'in_progress',
+        currentQuestionIndex: questionIndex,
+        currentQuestionAnswered: false,
+        questionEndsAt: timedOut
+          ? { $lte: now }
+          : { $gte: new Date(now.getTime() - 500) },
+      },
+      {
+        $set: {
+          currentQuestionAnswered: true,
+          status: 'feedback',
+          feedbackEndsAt,
+          questionEndsAt: null,
+          lastSeenAt: now,
+          lastResult,
+        },
+        $push: {
+          answers: answerRecord,
+        },
+        $inc: {
+          score: points,
+          correctCount: isCorrect ? 1 : 0,
+        },
+      },
+      {
+        new: true,
+        runValidators: true,
+      },
+    );
+
+    // Another connection or the timeout handler may have won the race.
+    if (!updated) return null;
+
+    // Schedule the move to the next question FIRST, so a leaderboard problem can
+    // never leave a student stuck on the feedback screen.
+    scheduleAttemptTimer(updated);
+
+    try {
+      const leaderboardAttempts = await loadLeaderboardAttempts(quiz._id);
+
+      // The answerer gets their own progress-based leaderboard together with the result.
+      nsp.to(attemptRoom(updated._id)).emit('answer_result', {
+        ...lastResult,
+        ...getLeaderboardForViewer(leaderboardAttempts, updated._id),
+      });
+
+      // Only students who have already reached this question can see the change.
+      emitLeaderboardUpdates(leaderboardAttempts, {
+        fromQuestionIndex: questionIndex,
+        skipAttemptId: updated._id,
+      });
+    } catch (error) {
+      console.error('[Kahoot] Leaderboard update failed:', error.message);
+      // Still deliver the result so the student is not left waiting.
+      nsp.to(attemptRoom(updated._id)).emit('answer_result', {
+        ...lastResult,
+        leaderboard: [],
+        rank: null,
+      });
+    }
+
+    await emitHostState(quiz._id);
+
+    return updated;
+  };
 
   async function processTimeout(attemptId) {
     try {
@@ -991,30 +868,23 @@ const recordAnswer = async (attemptId, selectedIndex, timedOut = false) => {
         console.error('[Kahoot] Could not retry completed result save:', error.message);
       }
     }
+
     socket.emit('joined', studentSnapshot(attempt, latestQuiz));
 
+    // Send the progress-based leaderboard when the student joins or reconnects.
+    const leaderboardAttempts = await loadLeaderboardAttempts(latestQuiz._id);
+    socket.emit(
+      'leaderboard_update',
+      getLeaderboardForViewer(leaderboardAttempts, attempt._id),
+    );
 
+    // Restore the timer after reconnecting.
+    if (attempt.status === 'in_progress' || attempt.status === 'feedback') {
+      scheduleAttemptTimer(attempt);
+    }
 
-// Send the correct progress-based leaderboard when joining or reconnecting.
-const leaderboardAttempts = await loadLeaderboardAttempts(
-  latestQuiz._id
-);
-
-socket.emit(
-  "leaderboard_update",
-  getLeaderboardForViewer(leaderboardAttempts, attempt._id)
-);
-
-if (
-  attempt.status === "in_progress" ||
-  attempt.status === "feedback"
-) {
-  scheduleAttemptTimer(attempt);
-}
-
-await emitHostState(latestQuiz._id);
-
-);
+    await emitHostState(latestQuiz._id);
+  };
 
   nsp.on('connection', (socket) => {
     socket.on('host_join', async ({ quizId, token } = {}) => {
