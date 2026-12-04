@@ -192,7 +192,7 @@ export default function AdminQuizGenerator() {
 
   const readSettings = (needQuestionCount) => {
     const title = metadata.title.trim();
-    if (!title) return { error: "Enter a quiz title." };
+    if (!title) return { error: "Enter a quiz Header." };
     const maxTime = metadata.timeUnit === "minutes" ? 600 : 3600;
     const minTime = metadata.timeUnit === "minutes" ? 1 : 5;
     const numQuestions = needQuestionCount
@@ -535,7 +535,7 @@ export default function AdminQuizGenerator() {
           </div>
           <fieldset disabled={locked} className="m-0 min-w-0 border-0 p-0">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field label="Quiz title" htmlFor="quiz-title" className="md:col-span-2">
+              <Field label="Quiz Header" htmlFor="quiz-title" className="md:col-span-2">
                 <input
                   id="quiz-title"
                   type="text"
