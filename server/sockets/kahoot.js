@@ -39,6 +39,73 @@ const attemptRoom = (attemptId) => `kahoot:attempt:${attemptId}`;
 const hostRoom = (quizId) => `kahoot:${quizId}:host`;
 const hostSocketKey = (quizId) => String(quizId);
 
+// Highest question index this student has actually answered.
+const getAnsweredThrough = (attempt) => {
+  return (attempt?.answers || []).reduce((highest, answer) => {
+    const index = Number(answer.questionIndex);
+
+    return Number.isInteger(index)
+      ? Math.max(highest, index)
+      : highest;
+  }, -1);
+};
+
+// Build a leaderboard using scores only up to the viewer's progress.
+export const buildProgressLeaderboard = (attempts, throughQuestionIndex) => {
+  if (
+    !Number.isInteger(throughQuestionIndex) ||
+    throughQuestionIndex < 0
+  ) {
+    return [];
+  }
+
+  const ranked = attempts
+    .map((attempt) => {
+      const visibleAnswers = (attempt.answers || []).filter(
+        (answer) =>
+          Number.isInteger(Number(answer.questionIndex)) &&
+          Number(answer.questionIndex) <= throughQuestionIndex
+      );
+
+      // Do not rank students who have not answered anything yet.
+      if (visibleAnswers.length === 0) return null;
+
+      return {
+        attemptId: String(attempt._id),
+        name: attempt.studentName,
+        score: visibleAnswers.reduce(
+          (total, answer) => total + (Number(answer.points) || 0),
+          0
+        ),
+        correctCount: visibleAnswers.reduce(
+          (total, answer) => total + (answer.isCorrect ? 1 : 0),
+          0
+        ),
+        status: attempt.status,
+        timeTaken: visibleAnswers.reduce(
+          (total, answer) =>
+            total + (Number(answer.timeTakenMs) || 0),
+          0
+        ),
+      };
+    })
+    .filter(Boolean);
+
+  // Keep the existing ranking and tie-break rules.
+  ranked.sort(
+    (a, b) =>
+      b.score - a.score ||
+      b.correctCount - a.correctCount ||
+      a.timeTaken - b.timeTaken ||
+      a.name.localeCompare(b.name)
+  );
+
+  return ranked.map((player, index) => ({
+    ...player,
+    rank: index + 1,
+  }));
+};
+
 const durationMsFor = (quiz) => {
   const raw = Number(quiz.timeLimit) || 20;
   const seconds = quiz.timeUnit === 'minutes' ? raw * 60 : raw;
@@ -228,41 +295,65 @@ export function registerKahootGame(io) {
     nsp.to(hostRoom(key)).emit('host_state', state);
   };
 
-const buildLeaderboard = async (quizId) => {
-  // Include students who have answered at least one question.
-  const attempts = await KahootAttempt.find({
+  // Load all students who have started this quiz.
+// We need their individual answers, not their full accumulated scores.
+const loadLeaderboardAttempts = async (quizId) => {
+  return KahootAttempt.find({
     quiz: quizId,
-    "answers.0": { $exists: true },
+    startedAt: { $ne: null },
   })
-    .select("_id studentName score correctCount answers status")
+    .select("_id studentName status answers")
     .lean();
+};
 
-  const ranked = attempts.map((attempt) => ({
-    attemptId: String(attempt._id),
-    name: attempt.studentName,
-    score: Number(attempt.score) || 0,
-    correctCount: Number(attempt.correctCount) || 0,
-    status: attempt.status,
-    timeTaken: (attempt.answers || []).reduce(
-      (total, answer) =>
-        total + (Number(answer.timeTakenMs) || 0),
-      0
-    ),
-  }));
-
-  // Rank by points earned so far, not final quiz score.
-  ranked.sort(
-    (a, b) =>
-      b.score - a.score ||
-      b.correctCount - a.correctCount ||
-      a.timeTaken - b.timeTaken ||
-      a.name.localeCompare(b.name)
+// Create a leaderboard specifically for one student.
+const getLeaderboardForViewer = (attempts, viewerId) => {
+  const viewer = attempts.find(
+    (attempt) => String(attempt._id) === String(viewerId)
   );
 
-  return ranked.map((player, index) => ({
-    ...player,
-    rank: index + 1,
-  }));
+  if (!viewer) {
+    return {
+      leaderboard: [],
+      rank: null,
+    };
+  }
+
+  // The viewer's latest answered question determines the score limit.
+  const progressIndex = getAnsweredThrough(viewer);
+
+  const ranked = buildProgressLeaderboard(
+    attempts,
+    progressIndex
+  );
+
+  const myStanding = ranked.find(
+    (player) => player.attemptId === String(viewerId)
+  );
+
+  // Never send internal MongoDB attempt IDs to students.
+  const leaderboard = ranked.map(
+    ({ attemptId, ...player }) => player
+  );
+
+  return {
+    leaderboard,
+    rank: myStanding?.rank ?? null,
+  };
+};
+
+// Each student receives rankings capped at their own progress.
+const emitLeaderboardUpdates = (attempts) => {
+  for (const viewer of attempts) {
+    const leaderboardData = getLeaderboardForViewer(
+      attempts,
+      viewer._id
+    );
+
+    nsp
+      .to(attemptRoom(viewer._id))
+      .emit("leaderboard_update", leaderboardData);
+  }
 };
 
   const sendQuestion = (attempt, quiz) => {
@@ -389,28 +480,27 @@ const finishAttempt = async (attempt, quiz) => {
     );
   }
 
-  // Rebuild the leaderboard after this student has completed.
-  const rankedLeaderboard = await buildLeaderboard(quiz._id);
+// Load the latest answers from every started student.
+const leaderboardAttempts = await loadLeaderboardAttempts(quiz._id);
 
-  const myStanding = rankedLeaderboard.find(
-    (player) => player.attemptId === String(attempt._id),
-  );
+// The completed student receives a leaderboard based on their own progress.
+const leaderboardData = getLeaderboardForViewer(
+  leaderboardAttempts,
+  attempt._id
+);
 
-  // Remove internal attempt IDs before sending data to browsers.
-  const leaderboard = rankedLeaderboard.map((player) => {
-    const { attemptId, ...publicPlayer } = player;
-    return publicPlayer;
-  });
+nsp.to(attemptRoom(attempt._id)).emit("attempt_finished", {
+  score: attempt.score,
+  correctCount: attempt.correctCount,
+  totalQuestions: quiz.questions.length,
+  completedAt: attempt.completedAt,
+  ...leaderboardData,
+});
 
-  // Send the completed student's final result and rank.
-  nsp.to(attemptRoom(attempt._id)).emit('attempt_finished', {
-    score: attempt.score,
-    correctCount: attempt.correctCount,
-    totalQuestions: quiz.questions.length,
-    completedAt: attempt.completedAt,
-    rank: myStanding?.rank ?? null,
-    leaderboard,
-  });
+// Refresh every student's leaderboard using that student's own progress.
+emitLeaderboardUpdates(leaderboardAttempts);
+
+await emitHostState(quiz._id);
 
   // Update every started student's leaderboard.
   // This also updates students who have already finished.
@@ -621,25 +711,28 @@ const recordAnswer = async (attemptId, selectedIndex, timedOut = false) => {
   clearAttemptTimer(updated._id);
 
 
-  const rankedLeaderboard = await buildLeaderboard(quiz._id);
+// Fetch all started attempts after this answer has been saved.
+const leaderboardAttempts = await loadLeaderboardAttempts(quiz._id);
 
-  // Find this student's position using the unique attempt ID, not the name.
-  // Two students are allowed to have the same display name.
-  const myStanding = rankedLeaderboard.find(
-    (player) => player.attemptId === String(updated._id),
-  );
+// Get the answerer's leaderboard using their own question progress.
+const leaderboardData = getLeaderboardForViewer(
+  leaderboardAttempts,
+  updated._id
+);
 
-  // Do not send the internal attempt identifier to student browsers.
-  const leaderboard = rankedLeaderboard.map((player) => {
-    const { attemptId, ...publicPlayer } = player;
-    return publicPlayer;
-  });
+nsp.to(attemptRoom(updated._id)).emit("answer_result", {
+  ...updated.lastResult,
+  ...leaderboardData,
+});
 
-  nsp.to(attemptRoom(updated._id)).emit('answer_result', {
-    ...updated.lastResult,
-    leaderboard,
-    rank: myStanding?.rank ?? null,
-  });
+// Every other student gets a leaderboard calculated for their own progress.
+emitLeaderboardUpdates(leaderboardAttempts);
+
+scheduleAttemptTimer(updated);
+
+await emitHostState(quiz._id);
+
+return updated;
 
   // Send the refreshed leaderboard and each student's own rank to every
   // started attempt in this quiz. Match by attempt ID, never by student name.
@@ -840,21 +933,24 @@ const myStanding = rankedLeaderboard.find(
   (player) => player.attemptId === String(attempt._id)
 );
 
-const leaderboard = rankedLeaderboard.map(
-  ({ attemptId, ...player }) => player
+// Send the correct progress-based leaderboard when joining or reconnecting.
+const leaderboardAttempts = await loadLeaderboardAttempts(
+  latestQuiz._id
 );
 
-socket.emit('leaderboard_update', {
-  leaderboard,
-  rank: myStanding?.rank ?? null,
-});
+socket.emit(
+  "leaderboard_update",
+  getLeaderboardForViewer(leaderboardAttempts, attempt._id)
+);
 
-if (attempt.status === 'in_progress') {
+if (
+  attempt.status === "in_progress" ||
+  attempt.status === "feedback"
+) {
   scheduleAttemptTimer(attempt);
 }
-         if (attempt.status === 'feedback') scheduleAttemptTimer(attempt);
-    await emitHostState(latestQuiz._id);
-  };
+
+await emitHostState(latestQuiz._id);
 
   nsp.on('connection', (socket) => {
     socket.on('host_join', async ({ quizId, token } = {}) => {

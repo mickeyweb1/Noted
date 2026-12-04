@@ -5,7 +5,7 @@ import { KahootAttempt } from '../models/KahootAttempt.js';
 import { QuizSubmission } from '../models/QuizSubmission.js';
 import { User } from '../models/User.js';
 import { Organization } from '../models/Organization.js';
-import { makeAccessCode, verifyHost } from '../sockets/kahoot.js';
+import { makeAccessCode, verifyHost,   buildProgressLeaderboard, } from '../sockets/kahoot.js';
 
 test('Kahoot access-code generation creates unique individual codes', () => {
   const used = new Set();
@@ -14,6 +14,73 @@ test('Kahoot access-code generation creates unique individual codes', () => {
   assert.equal(codes.length, 5);
   assert.equal(new Set(codes).size, 5);
   assert.ok(codes.every((code) => /^K-[A-Z2-9]{8}$/.test(code)));
+});
+
+test("Kahoot leaderboard only shows scores up to the viewer's question", () => {
+  const makeAnswers = (scores, timePerQuestion) =>
+    scores.map((points, questionIndex) => ({
+      questionIndex,
+      points,
+      isCorrect: true,
+      timeTakenMs: timePerQuestion,
+    }));
+
+  const attempts = [
+    {
+      _id: "student-1",
+      studentName: "Student 1",
+      status: "completed",
+      answers: makeAnswers(
+        [800, 700, 984, 200, 900],
+        100
+      ),
+    },
+    {
+      _id: "student-2",
+      studentName: "Student 2",
+      status: "completed",
+      answers: makeAnswers(
+        [700, 500, 600, 750, 800],
+        300
+      ),
+    },
+    {
+      _id: "student-3",
+      studentName: "Student 3",
+      status: "feedback",
+      answers: makeAnswers(
+        [600, 900, 700],
+        200
+      ),
+    },
+  ];
+
+  const getScores = (questionIndex) =>
+    buildProgressLeaderboard(attempts, questionIndex).map(
+      ({ name, score, rank }) => ({
+        name,
+        score,
+        rank,
+      })
+    );
+
+  assert.deepEqual(getScores(0), [
+    { name: "Student 1", score: 800, rank: 1 },
+    { name: "Student 2", score: 700, rank: 2 },
+    { name: "Student 3", score: 600, rank: 3 },
+  ]);
+
+  assert.deepEqual(getScores(1), [
+    { name: "Student 1", score: 1500, rank: 1 },
+    { name: "Student 3", score: 1500, rank: 2 },
+    { name: "Student 2", score: 1200, rank: 3 },
+  ]);
+
+  assert.deepEqual(getScores(2), [
+    { name: "Student 1", score: 2484, rank: 1 },
+    { name: "Student 3", score: 2200, rank: 2 },
+    { name: "Student 2", score: 1800, rank: 3 },
+  ]);
 });
 
 test('Kahoot attempts track submission recovery state', () => {
