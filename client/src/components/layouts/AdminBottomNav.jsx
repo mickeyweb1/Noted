@@ -1,3 +1,4 @@
+
 import { useState } from "react";
 import {
   LayoutDashboard,
@@ -24,10 +25,17 @@ export default function AdminBottomNav() {
   const navigate = useNavigate();
 
   const userRole = user?.role;
-  const isOwner = userRole === "school_admin" || userRole === "super_admin";
-  const canManageTeachers = isOwner || userRole === "hod";
+
+  const isOwner =
+    userRole === "school_admin" || userRole === "super_admin";
+
+  const canManageTeachers =
+    isOwner || userRole === "hod";
+
   const isSchoolAdmin = userRole === "school_admin";
-  const isIndependentTeacher = userRole === "teacher" && !user?.schoolOwnerId;
+
+  const isIndependentTeacher =
+    userRole === "teacher" && !user?.schoolOwnerId;
 
   const isFree =
     !user?.subscriptionTier ||
@@ -39,25 +47,60 @@ export default function AdminBottomNav() {
     );
 
   const showUpgrade =
-    (isSchoolAdmin && (user?.subscriptionTier !== "school_premium" || isFree)) ||
+    (isSchoolAdmin &&
+      (user?.subscriptionTier !== "school_premium" || isFree)) ||
     (isIndependentTeacher && isFree);
+
   const pricingAudience = isSchoolAdmin ? "schools" : "teachers";
 
-  const isOverviewActive = pathname === "/admin/dashboard";
-  const isTestActive = pathname.startsWith("/admin/quizzes");
-  const isQuizActive = pathname.startsWith("/admin/game-show-creator");
-  const isMoreActive = !isOverviewActive && !isTestActive && !isQuizActive;
+  // Active navigation states
+  const isOverviewActive =
+    pathname === "/admin/dashboard";
 
+  const isTestActive =
+    pathname.startsWith("/admin/quizzes");
+
+  const isQuizActive =
+    pathname.startsWith("/admin/game-show-creator");
+
+  const isMoreActive =
+    !isOverviewActive && !isTestActive && !isQuizActive;
+
+  // Items shown inside the More menu
   const moreItems = [
-    { to: "/admin/join-shared-quiz", icon: Share2, label: "Join Shared Quiz" },
+    {
+      to: "/admin/join-shared-quiz",
+      icon: Share2,
+      label: "Join Shared Quiz",
+    },
+
     ...(canManageTeachers
       ? [
-          { to: "/admin/teachers", icon: GraduationCap, label: "My Teachers" },
-          { to: "/admin/add-teacher", icon: UserPlus, label: "Add Teacher" },
+          {
+            to: "/admin/teachers",
+            icon: GraduationCap,
+            label: "My Teachers",
+          },
+          {
+            to: "/admin/add-teacher",
+            icon: UserPlus,
+            label: "Add Teacher",
+          },
         ]
       : []),
-    { to: "/admin/quiz-results", icon: BarChart3, label: "My Results" },
-    { to: "/admin/support", icon: MessageSquare, label: "Report an Issue" },
+
+    {
+      to: "/admin/quiz-results",
+      icon: BarChart3,
+      label: "My Results",
+    },
+
+    {
+      to: "/admin/support",
+      icon: MessageSquare,
+      label: "Report an Issue",
+    },
+
     ...(userRole === "super_admin"
       ? [
           {
@@ -72,13 +115,21 @@ export default function AdminBottomNav() {
           },
         ]
       : []),
-    { to: "/admin/settings", icon: Settings, label: "Settings" },
+
+    {
+      to: "/admin/settings",
+      icon: Settings,
+      label: "Settings",
+    },
+
     ...(showUpgrade
       ? [
           {
             to: `/pricing?audience=${pricingAudience}`,
             icon: Crown,
-            label: isSchoolAdmin ? "Upgrade School Plan" : "Upgrade to Pro",
+            label: isSchoolAdmin
+              ? "Upgrade School Plan"
+              : "Upgrade to Pro",
           },
         ]
       : []),
@@ -86,12 +137,19 @@ export default function AdminBottomNav() {
 
   const handleLogout = () => {
     setIsMoreOpen(false);
-    if (typeof logout === "function") logout();
+
+    if (typeof logout === "function") {
+      logout();
+    }
+
     navigate("/login");
   };
 
-  const closeMore = () => setIsMoreOpen(false);
+  const closeMore = () => {
+    setIsMoreOpen(false);
+  };
 
+  // Main bottom navigation tabs
   const mainTabs = [
     {
       to: "/admin/dashboard",
@@ -115,31 +173,37 @@ export default function AdminBottomNav() {
 
   return (
     <>
-      {/* Mobile More menu. It opens above the bottom navigation. */}
+      {/* Background overlay for the More menu */}
       {isMoreOpen && (
         <button
           type="button"
           aria-label="Close More menu"
           onClick={closeMore}
-          className="fixed inset-0 z-40 bg-black/25 md:hidden"
+          className="fixed inset-0 z-40 bg-black/25 lg:hidden"
         />
       )}
 
+      {/* Mobile and tablet bottom navigation */}
       <nav
         aria-label="Mobile admin navigation"
-        className="fixed inset-x-0 bottom-0 z-50 border-t border-gray-200 bg-white/95 px-2 pt-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,0.07)] backdrop-blur-xl dark:border-gray-800 dark:bg-gray-950/95 md:hidden"
+        className="fixed inset-x-0 bottom-0 z-50 border-t border-gray-200 bg-white/95 px-2 pt-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,0.07)] backdrop-blur-xl dark:border-gray-800 dark:bg-gray-950/95 lg:hidden"
       >
+        {/* More menu */}
         {isMoreOpen && (
           <div className="absolute bottom-full left-3 right-3 z-50 mb-2 max-h-[65vh] overflow-y-auto rounded-2xl border border-gray-200 bg-white p-3 shadow-2xl dark:border-gray-700 dark:bg-gray-900">
+
+            {/* More menu header */}
             <div className="mb-3 flex items-center justify-between border-b border-gray-100 px-2 pb-3 dark:border-gray-800">
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-gray-900 dark:text-white">
                   More options
                 </p>
+
                 <p className="truncate text-xs text-gray-500 dark:text-gray-400">
                   {user?.fullName || user?.email || "Admin account"}
                 </p>
               </div>
+
               <button
                 type="button"
                 onClick={closeMore}
@@ -150,6 +214,7 @@ export default function AdminBottomNav() {
               </button>
             </div>
 
+            {/* More menu navigation links */}
             <div className="space-y-1">
               {moreItems.map((item) => (
                 <NavLink
@@ -170,6 +235,7 @@ export default function AdminBottomNav() {
               ))}
             </div>
 
+            {/* Logout */}
             <div className="mt-3 border-t border-gray-100 pt-3 dark:border-gray-800">
               <button
                 type="button"
@@ -183,6 +249,7 @@ export default function AdminBottomNav() {
           </div>
         )}
 
+        {/* Main navigation tabs */}
         <div className="grid grid-cols-4 gap-1">
           {mainTabs.map((tab) => (
             <NavLink
@@ -198,13 +265,18 @@ export default function AdminBottomNav() {
                 }`
               }
             >
-              <tab.icon className="h-5 w-5" strokeWidth={2.1} />
+              <tab.icon
+                className="h-5 w-5"
+                strokeWidth={2.1}
+              />
+
               <span className="text-[11px] font-semibold leading-tight">
                 {tab.label}
               </span>
             </NavLink>
           ))}
 
+          {/* More button */}
           <button
             type="button"
             onClick={() => setIsMoreOpen((open) => !open)}
@@ -221,7 +293,10 @@ export default function AdminBottomNav() {
             ) : (
               <MoreHorizontal className="h-5 w-5" strokeWidth={2.1} />
             )}
-            <span className="text-[11px] font-semibold leading-tight">More</span>
+
+            <span className="text-[11px] font-semibold leading-tight">
+              More
+            </span>
           </button>
         </div>
       </nav>
