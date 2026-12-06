@@ -14,6 +14,7 @@ import {
   LogOut,
   X,
   Trophy,
+  Zap,
 } from "lucide-react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import { useUserContext } from "../../context/userContext";
@@ -63,9 +64,15 @@ export default function AdminBottomNav() {
   const isQuizActive =
     pathname.startsWith("/admin/game-show-creator");
 
-  const isMoreActive =
-    !isOverviewActive && !isTestActive && !isQuizActive;
+  const isKahootActive =
+    pathname.startsWith("/admin/kahoot");
 
+  const isMoreActive =
+    !isOverviewActive &&
+    !isTestActive &&
+    !isQuizActive &&
+    !isKahootActive;
+  
   // Items shown inside the More menu
   const moreItems = [
     {
@@ -169,6 +176,12 @@ export default function AdminBottomNav() {
       icon: Trophy,
       active: isQuizActive,
     },
+        {
+      to: "/admin/kahoot",
+      label: "Kahoot",
+      icon: Zap,
+      active: isKahootActive,
+    },
   ];
 
   return (
@@ -250,7 +263,7 @@ export default function AdminBottomNav() {
         )}
 
         {/* Main navigation tabs */}
-        <div className="grid grid-cols-4 gap-1">
+        <div className="grid grid-cols-5 gap-1">
           {mainTabs.map((tab) => (
             <NavLink
               key={tab.to}
