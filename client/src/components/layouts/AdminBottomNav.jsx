@@ -176,7 +176,7 @@ export default function AdminBottomNav() {
       icon: Trophy,
       active: isQuizActive,
     },
-        {
+           {
       to: "/admin/kahoot",
       label: "Kahoot",
       icon: Zap,
