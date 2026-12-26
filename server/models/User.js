@@ -7,6 +7,15 @@ const userSchema = new mongoose.Schema({
     password: { type: String, required: [true, 'Password is required'], minlength: [6, 'Password must be at least 6 characters'], select: false },
     role: { type: String, enum: ['student', 'school_admin', 'personal_user', 'teacher', 'super_admin', 'hod'], default: 'personal_user' },
     claimedAt: { type: Date, default: null },
+    // Password reset security
+passwordResetToken: {
+    type: String,
+    select: false
+},
+passwordResetExpires: {
+    type: Date,
+    select: false
+},
     schoolName: { type: String, default: 'Global' },
     favoriteSubject: { type: String, default: '' },
     bio: { type: String, default: '' },
