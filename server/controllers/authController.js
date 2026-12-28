@@ -5,6 +5,7 @@ import dotenv from 'dotenv';
 import crypto from 'crypto';
 import { Organization } from '../models/Organization.js';
 import { SCHOOL_PLAN_TIERS } from '../config/plans.js';
+import { sendPasswordResetEmail } from '../utils/sendEmail.js';
 
 dotenv.config();
 
@@ -17,6 +18,144 @@ const httpError = (message, status = 400) => {
 };
 
 const normalizeEmail = (email) => (typeof email === 'string' ? email.trim().toLowerCase() : '');
+
+const generateResetToken = () => {
+  return crypto.randomBytes(32).toString('hex');
+};
+
+const hashResetToken = (token) => {
+  return crypto.createHash('sha256').update(token).digest('hex');
+};
+
+// @route POST /api/auth/forgot-password
+export const forgotPassword = async (req, res, next) => {
+  try {
+    const email = normalizeEmail(req.body?.email);
+
+    if (!email) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid email address.',
+      });
+    }
+
+    const genericMessage =
+      'If an account exists with that email, password reset instructions will be sent.';
+
+    const user = await User.findOne({ email });
+
+    if (!user) {
+      return res.status(200).json({
+        success: true,
+        message: genericMessage,
+      });
+    }
+
+    const resetToken = generateResetToken();
+
+    user.passwordResetToken = hashResetToken(resetToken);
+    user.passwordResetExpires = new Date(Date.now() + 15 * 60 * 1000);
+
+    await user.save();
+
+    const clientUrl = process.env.CLIENT_URL;
+
+    if (!clientUrl) {
+      user.passwordResetToken = undefined;
+      user.passwordResetExpires = undefined;
+      await user.save();
+
+      throw httpError('Password reset service is not configured.', 500);
+    }
+
+    const resetUrl =
+      `${clientUrl.replace(/\/$/, '')}/reset-password/${resetToken}`;
+
+    try {
+      await sendPasswordResetEmail(user.email, resetUrl);
+    } catch (emailError) {
+      user.passwordResetToken = undefined;
+      user.passwordResetExpires = undefined;
+      await user.save();
+
+      console.error('[Password Reset] Email delivery failed:', emailError.message);
+
+      return res.status(503).json({
+        success: false,
+        message: 'Unable to send reset instructions right now. Please try again later.',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: genericMessage,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @route POST /api/auth/reset-password/:token
+export const resetPassword = async (req, res, next) => {
+  try {
+    const { token } = req.params;
+    const { password } = req.body || {};
+
+    if (
+      typeof token !== 'string' ||
+      !token ||
+      typeof password !== 'string' ||
+      password.length < 8
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'A valid reset token and password of at least 8 characters are required.',
+      });
+    }
+
+    const hashedToken = hashResetToken(token);
+
+    // Hash the new password before updating MongoDB.
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    // Atomically update the password and consume the reset token.
+    // Only one request can successfully match this token.
+    const user = await User.findOneAndUpdate(
+      {
+        passwordResetToken: hashedToken,
+        passwordResetExpires: { $gt: new Date() },
+      },
+      {
+        $set: {
+          password: hashedPassword,
+        },
+        $unset: {
+          passwordResetToken: 1,
+          passwordResetExpires: 1,
+        },
+      },
+      {
+        new: true,
+        runValidators: true,
+      }
+    );
+
+    if (!user) {
+      return res.status(400).json({
+        success: false,
+        message: 'This password reset link is invalid, expired, or already used.',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Password reset successful. You can now log in.',
+    });
+
+  } catch (error) {
+    next(error);
+  }
+};
 
 // Same shape for register, login and claim. Includes BOTH a nested `user` and the old flat fields,
 // so existing pages keep working — and the plan fields the pricing / teacher pages need are always present.

@@ -67,3 +67,46 @@ export const sendContactEmail = async (firstName, lastName, email, role, message
     console.error('❌ Failed to send contact email:', error.message);
   }
 };
+
+
+
+export const sendPasswordResetEmail = async (to, resetUrl) => {
+  const host = process.env.SMTP_HOST;
+  const port = Number(process.env.SMTP_PORT || 587);
+  const user = process.env.SMTP_USER;
+  const pass = process.env.SMTP_PASS;
+  const from = process.env.EMAIL_FROM;
+
+  if (!host || !user || !pass || !from) {
+    throw new Error('Email service is not fully configured.');
+  }
+
+  const transporter = nodemailer.createTransport({
+    host,
+    port,
+    secure: port === 465,
+    auth: { user, pass },
+  });
+
+  await transporter.sendMail({
+    from: `"Noted AI" <${from}>`,
+    to,
+    subject: 'Reset your Noted AI password',
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto;">
+        <h2>Password Reset</h2>
+        <p>We received a request to reset your Noted AI password.</p>
+        <p>
+          <a href="${resetUrl}"
+             style="display:inline-block;padding:12px 20px;
+             background:#4f46e5;color:white;text-decoration:none;
+             border-radius:6px;">
+            Reset Password
+          </a>
+        </p>
+        <p>This link expires in 15 minutes and can only be used once.</p>
+        <p>If you didn't request this, you can ignore this email.</p>
+      </div>
+    `,
+  });
+};

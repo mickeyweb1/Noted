@@ -52,26 +52,72 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
 
-const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 15, message: { success: false, message: "Too many sign-in attempts. Please wait 15 minutes and try again." }, standardHeaders: true, legacyHeaders: false });
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  message: {
+    success: false,
+    message: "Too many sign-in attempts. Please wait 15 minutes and try again."
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+const passwordResetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  message: {
+    success: false,
+    message: "Too many password reset attempts. Please try again later."
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
 const aiLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
   max: 60,
   keyGenerator: (req) => {
     const token = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-    const id = token ? jwt.decode(token)?.id : null; 
-    // ✅ Use ipKeyGenerator(req) instead of req.ip to satisfy the library's IPv6 safety check
-    return id ? `user:${id}` : ipKeyGenerator(req); 
+    const id = token ? jwt.decode(token)?.id : null;
+
+    return id ? `user:${id}` : ipKeyGenerator(req);
   },
-  message: { success: false, message: "AI limit reached. Please try again later." },
+  message: {
+    success: false,
+    message: "AI limit reached. Please try again later."
+  },
   standardHeaders: true,
-  legacyHeaders: false,
+  legacyHeaders: false
 });
-const registrationLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 5, message: { success: false, message: "Too many registration attempts." }, standardHeaders: true, legacyHeaders: false });
-const claimLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, message: { success: false, message: "Too many activation attempts." }, standardHeaders: true, legacyHeaders: false });
+
+const registrationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  message: {
+    success: false,
+    message: "Too many registration attempts."
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
+
+const claimLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: {
+    success: false,
+    message: "Too many activation attempts."
+  },
+  standardHeaders: true,
+  legacyHeaders: false
+});
 
 app.use('/api/auth/register', registrationLimiter);
 app.use('/api/auth/claim', claimLimiter);
 app.use('/api/auth/login', loginLimiter);
+app.use('/api/auth/forgot-password', passwordResetLimiter);
+app.use('/api/auth/reset-password', passwordResetLimiter);
 app.use('/api/auth', authRoutes);
 app.use('/api/feedback', feedbackRoutes);
 app.post('/api/contact', submitContactForm);

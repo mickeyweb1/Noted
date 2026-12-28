@@ -1,9 +1,11 @@
 import express from 'express';
-import { 
-  registerUser, 
-  loginUser, 
-  claimAccount, 
-  validateInviteCode // ✅ Imported directly from authController
+import {
+  registerUser,
+  loginUser,
+  claimAccount,
+  validateInviteCode,
+  forgotPassword,
+  resetPassword,
 } from '../controllers/authController.js';
 import { getLeaderboard } from '../controllers/leaderboardController.js';
 import { protect } from '../middleware/protect.js';
@@ -22,6 +24,8 @@ router.post('/claim', claimAccount);
 
 router.get('/leaderboard', protect, getLeaderboard); 
 router.get('/me', protect, getMe);
+router.post('/forgot-password', forgotPassword);
+router.post('/reset-password/:token', resetPassword);
 router.put('/profile', protect, updateProfile); 
 router.put('/change-password', protect, changePassword);
 router.get('/directory', protect, getStudentDirectory);

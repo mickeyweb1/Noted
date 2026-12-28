@@ -158,12 +158,26 @@ export default function LoginPage() {
               {passwordInvalid && <p id="login-password-error" className="text-xs font-medium text-destructive">{validationErrors.password}</p>}
             </div>
 
-            <div className="flex items-center justify-between gap-3 text-sm">
-              <label className="inline-flex cursor-pointer items-center gap-2 text-muted-foreground">
-                <input type="checkbox" checked={rememberMe} onChange={(event) => setRememberMe(event.target.checked)} className="h-4 w-4 rounded border-input accent-brand focus-visible:ring-2 focus-visible:ring-ring" />
-                Remember me
-              </label>
-            </div>
+<div className="flex items-center justify-between gap-3 text-sm">
+
+  <label className="inline-flex cursor-pointer items-center gap-2 text-muted-foreground">
+    <input
+      type="checkbox"
+      checked={rememberMe}
+      onChange={(event) => setRememberMe(event.target.checked)}
+      className="h-4 w-4 rounded border-input accent-brand focus-visible:ring-2 focus-visible:ring-ring"
+    />
+    Remember me
+  </label>
+
+  <Link
+    to="/forgot-password"
+    className="font-semibold text-brand hover:underline"
+  >
+    Forgot password?
+  </Link>
+
+</div>
 
             <Button type="submit" disabled={loading} className="group h-12 w-full bg-zinc-950 text-sm text-white shadow-sm hover:scale-[1.01] hover:bg-zinc-800 active:scale-[0.99] dark:bg-zinc-950 dark:text-white dark:hover:bg-zinc-800">
               {loading ? <><LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> Signing in…</> : <>Sign in <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" /></>}

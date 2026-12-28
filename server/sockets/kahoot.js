@@ -8,6 +8,7 @@ import { KahootAttempt } from '../models/KahootAttempt.js';
 import { QuizSubmission } from '../models/QuizSubmission.js';
 import { User } from '../models/User.js';
 import { Organization } from '../models/Organization.js';
+import { loadOrCreateKahootAttempt } from '../utils/kahootAttempt.js';
 
 const MAX_PLAYERS = 500;
 const NAME_MAX = 40;
@@ -746,50 +747,6 @@ export function registerKahootGame(io) {
     }
   }
 
-  const loadOrCreateAttempt = async ({ quiz, code, playerKey, studentName }) => {
-    let attempt = await KahootAttempt.findOne({ quiz: quiz._id, code });
-    if (attempt) {
-      if (attempt.playerKey !== playerKey) {
-        const error = new Error('This student code has already been assigned to another attempt. Ask your teacher for your own code.');
-        error.code = 'CODE_USED';
-        throw error;
-      }
-      return attempt;
-    }
-
-    if (quiz.kahootClosedAt) {
-      const error = new Error('This quiz has been closed by the teacher.');
-      error.code = 'CLOSED';
-      throw error;
-    }
-
-    const isOpen = !quiz.kahootClosedAt && Boolean(quiz.autoStart || quiz.kahootIsOpen);
-    try {
-      attempt = await KahootAttempt.create({
-        quiz: quiz._id,
-        code,
-        playerKey,
-        studentName,
-        status: isOpen ? 'in_progress' : 'waiting',
-        currentQuestionIndex: 0,
-        currentQuestionAnswered: false,
-        startedAt: isOpen ? new Date() : null,
-        questionStartedAt: isOpen ? new Date() : null,
-        questionEndsAt: isOpen ? new Date(Date.now() + durationMsFor(quiz)) : null,
-      });
-      return attempt;
-    } catch (error) {
-      if (error.code !== 11000) throw error;
-      attempt = await KahootAttempt.findOne({ quiz: quiz._id, code });
-      if (!attempt || attempt.playerKey !== playerKey) {
-        const conflict = new Error('This student code has already been used. Ask your teacher for another code.');
-        conflict.code = 'CODE_USED';
-        throw conflict;
-      }
-      return attempt;
-    }
-  };
-
   const ensureKahootCodes = async (quiz) => {
     const entries = Array.isArray(quiz.accessCodes) ? quiz.accessCodes : [];
     const existing = new Set(entries.map((entry) => typeof entry === 'string' ? entry : entry?.code).filter(Boolean));
@@ -822,7 +779,7 @@ export function registerKahootGame(io) {
 
     let attempt;
     try {
-      attempt = await loadOrCreateAttempt({
+      attempt = await loadOrCreateKahootAttempt({
         quiz,
         code: normalizedCode,
         playerKey,

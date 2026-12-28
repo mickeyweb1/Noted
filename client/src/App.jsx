@@ -10,6 +10,7 @@ import GameShowCreator from "./pages/GameShowCreator";
 import KahootCreator from "./pages/KahootCreator";
 
 
+
 // Marketing Pages
 const LandingPage = lazy(() => import("./pages/marketing/LandingPage"));
 const AboutPage = lazy(() => import("./pages/marketing/AboutPage"));
@@ -34,6 +35,8 @@ const AddTeacher = lazy(() => import("./pages/schoolAdmin/AddTeacher"));
 
 // Auth Pages
 const LoginPage = lazy(() => import("./auth/LoginPage"));
+const ForgotPasswordPage = lazy(() => import("./auth/ForgotPasswordPage"));
+const ResetPasswordPage = lazy(() => import("./auth/ResetPasswordPage"));
 const RoleSelectionPage = lazy(() => import("./auth/RoleSelectionPage"));
 const SchoolStudentRegisterPage = lazy(() => import("./auth/SchoolStudentRegisterPage"));
 const SchoolAdminRegisterPage = lazy(() => import("./auth/SchoolAdminRegisterPage"));
@@ -99,6 +102,8 @@ function App() {
 
       {/* ================= AUTH ROUTES ================= */}
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+<Route path="/reset-password/:token" element={<ResetPasswordPage />} />
       <Route path="/register" element={<Navigate to="/signup" replace />} />
       <Route path="/signup" element={<RoleSelectionPage />} />
       <Route path="/signup/school-student" element={<SchoolStudentRegisterPage />} />
