@@ -40,7 +40,10 @@ export function playKahootTone(
   waveform = 'sine',
   volume = 0.05
 ) {
-  if (!audioContext || audioContext.state !== 'running') return;
+
+    if (muted || !audioContext || audioContext.state !== 'running') {
+  return;
+}
 
   const oscillator = audioContext.createOscillator();
   const gain = audioContext.createGain();
@@ -86,11 +89,15 @@ export function stopKahootMusic() {
 }
 
 export function setKahootMuted(value) {
-  muted = value;
+  muted = Boolean(value);
 
   if (muted) {
     stopKahootMusic();
-  } else {
-    startKahootMusic();
   }
+}
+
+export function isKahootAudioReady() {
+  return Boolean(
+    audioContext && audioContext.state === 'running'
+  );
 }

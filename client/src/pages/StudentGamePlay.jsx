@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
@@ -20,6 +20,7 @@ import {
   stopKahootMusic,
   setKahootMuted,
   playKahootTone,
+  isKahootAudioReady
 } from '../utils/kahootAudio';
 
 const SHAPES = [
@@ -60,36 +61,10 @@ export default function StudentGamePlay() {
   const [connection, setConnection] = useState('connecting');
   const [error, setError] = useState('');
 const [soundEnabled, setSoundEnabled] = useState(() => (
-  sessionStorage.getItem('kahoot_audio_unlocked') === '1' &&
+  isKahootAudioReady() &&
   sessionStorage.getItem('kahoot_sound_muted') !== '1'
 ));
   const [answerSending, setAnswerSending] = useState(false);
-
-  const clearMusicTimer = useCallback(() => {
-    if (musicTimerRef.current) {
-      window.clearInterval(musicTimerRef.current);
-      musicTimerRef.current = null;
-    }
-  }, []);
-
-  const tone = useCallback((frequency, duration = 0.2, waveform = 'sine', volume = 0.045) => {
-    const context = audioContextRef.current;
-    if (!context || context.state !== 'running') return;
-
-    const oscillator = context.createOscillator();
-    const gain = context.createGain();
-    const now = context.currentTime;
-
-    oscillator.type = waveform;
-    oscillator.frequency.setValueAtTime(frequency, now);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.exponentialRampToValueAtTime(volume, now + 0.025);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-    oscillator.connect(gain);
-    gain.connect(context.destination);
-    oscillator.start(now);
-    oscillator.stop(now + duration + 0.03);
-  }, []);
 
 const enableSound = async () => {
   const ready = await unlockKahootAudio();
@@ -126,10 +101,6 @@ useEffect(() => {
   } else {
     stopKahootMusic();
   }
-
-  return () => {
-    stopKahootMusic();
-  };
 }, [soundEnabled, gameState]);
 
 useEffect(() => {
@@ -266,7 +237,7 @@ socket.on('attempt_finished', (result) => {
       socket.disconnect();
       if (socketRef.current === socket) socketRef.current = null;
     };
-  }, [code, playerName, playerKey, navigate, tone]);
+}, [code, playerName, playerKey, navigate]);
 
   useEffect(() => {
     if (gameState !== 'playing' || !question?.endsAt) return undefined;
