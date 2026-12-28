@@ -14,6 +14,13 @@ import {
 } from 'lucide-react';
 import { createKahootSocket } from '../utils/socket';
 import MathRenderer from '../components/MathRenderer';
+import {
+  unlockKahootAudio,
+  startKahootMusic,
+  stopKahootMusic,
+  setKahootMuted,
+  playKahootTone,
+} from '../utils/kahootAudio';
 
 const SHAPES = [
   { symbol: '▲', base: 'bg-red-600', hover: 'hover:bg-red-500' },
@@ -40,8 +47,6 @@ export default function StudentGamePlay() {
   ));
 
   const socketRef = useRef(null);
-  const audioContextRef = useRef(null);
-  const musicTimerRef = useRef(null);
   const soundEnabledRef = useRef(false);
 
   const [gameState, setGameState] = useState('waiting');
@@ -54,7 +59,10 @@ export default function StudentGamePlay() {
   const [myRank, setMyRank] = useState(null);
   const [connection, setConnection] = useState('connecting');
   const [error, setError] = useState('');
-  const [soundEnabled, setSoundEnabled] = useState(false);
+const [soundEnabled, setSoundEnabled] = useState(() => (
+  sessionStorage.getItem('kahoot_audio_unlocked') === '1' &&
+  sessionStorage.getItem('kahoot_sound_muted') !== '1'
+));
   const [answerSending, setAnswerSending] = useState(false);
 
   const clearMusicTimer = useCallback(() => {
@@ -83,69 +91,52 @@ export default function StudentGamePlay() {
     oscillator.stop(now + duration + 0.03);
   }, []);
 
-  const enableSound = async () => {
-    try {
-      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) {
-        setError('This browser does not support in-game audio.');
-        return;
-      }
+const enableSound = async () => {
+  const ready = await unlockKahootAudio();
 
-      if (!audioContextRef.current) {
-        audioContextRef.current = new AudioContextClass();
-      }
+  if (!ready) {
+    setError('Audio is unavailable. Check your browser sound permissions.');
+    return;
+  }
 
-      await audioContextRef.current.resume();
-      soundEnabledRef.current = true;
-      setSoundEnabled(true);
-      setError('');
-    } catch {
-      setError('The browser blocked audio. Tap the sound button again to enable it.');
-    }
+  setKahootMuted(false);
+  soundEnabledRef.current = true;
+  sessionStorage.setItem('kahoot_sound_muted', '0');
+
+  setSoundEnabled(true);
+  setError('');
+};
+
+const disableSound = () => {
+  setKahootMuted(true);
+  soundEnabledRef.current = false;
+
+  sessionStorage.setItem('kahoot_sound_muted', '1');
+  setSoundEnabled(false);
+};
+
+useEffect(() => {
+  soundEnabledRef.current = soundEnabled;
+
+  if (
+    soundEnabled &&
+    (gameState === 'playing' || gameState === 'feedback')
+  ) {
+    startKahootMusic();
+  } else {
+    stopKahootMusic();
+  }
+
+  return () => {
+    stopKahootMusic();
   };
+}, [soundEnabled, gameState]);
 
-  const disableSound = () => {
-    soundEnabledRef.current = false;
-    setSoundEnabled(false);
-    clearMusicTimer();
-
-    if (audioContextRef.current?.state === 'running') {
-      audioContextRef.current.suspend().catch(() => {});
-    }
+useEffect(() => {
+  return () => {
+    stopKahootMusic();
   };
-
-  // Kahoot background music
-  useEffect(() => {
-    if (!soundEnabled || gameState === 'finished') {
-      clearMusicTimer();
-      return undefined;
-    }
-
-    const melody = [
-      523.25, 659.25, 783.99, 659.25,
-      587.33, 698.46, 880, 698.46,
-    ];
-
-    let step = 0;
-
-    const playNote = () => {
-      tone(melody[step], 0.35, 'triangle', 0.05);
-      step = (step + 1) % melody.length;
-    };
-
-    playNote();
-
-    musicTimerRef.current = window.setInterval(playNote, 430);
-
-    return clearMusicTimer;
-  }, [soundEnabled, gameState, clearMusicTimer, tone]);
-
-  useEffect(() => () => {
-    clearMusicTimer();
-    if (audioContextRef.current) {
-      audioContextRef.current.close().catch(() => {});
-    }
-  }, [clearMusicTimer]);
+}, []);
 
   useEffect(() => {
     if (!code || !playerName || !playerKey) {
@@ -229,10 +220,13 @@ export default function StudentGamePlay() {
 
       if (soundEnabledRef.current) {
         if (result.correct) {
-          tone(783.99, 0.16, 'sine', 0.055);
-          window.setTimeout(() => tone(987.77, 0.2, 'sine', 0.045), 120);
+          playKahootTone(783.99, 0.16, 'sine', 0.055);
+window.setTimeout(
+  () => playKahootTone(987.77, 0.2, 'sine', 0.045),
+  120
+);
         } else {
-          tone(196, 0.3, 'triangle', 0.055);
+          playKahootTone(196, 0.3, 'triangle', 0.055);
         }
       }
     });

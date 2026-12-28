@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Gamepad2, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 import api from '../utils/api';
+import { unlockKahootAudio } from '../utils/kahootAudio';
 
 const createPlayerKey = () => {
   try {
@@ -41,6 +42,17 @@ const [gameCode, setGameCode] = useState(passedCode);
       setError('Your name must be 40 characters or fewer.');
       return;
     }
+
+    // Prepare audio during the student's Continue click.
+// Music will not start until the first question appears.
+const audioReady = await unlockKahootAudio();
+
+sessionStorage.setItem(
+  'kahoot_audio_unlocked',
+  audioReady ? '1' : '0'
+);
+
+sessionStorage.setItem('kahoot_sound_muted', '0');
 
     setIsLoading(true);
     setError('');
