@@ -123,11 +123,28 @@ export default function StudentGamePlay() {
     const melody = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880, 698.46];
     let step = 0;
 
-    tone(melody[0], 0.28, 'triangle', 0.018);
-    musicTimerRef.current = window.setInterval(() => {
-      tone(melody[step % melody.length], 0.28, 'triangle', 0.018);
-      step += 1;
-    }, 430);
+useEffect(() => {
+  if (!soundEnabled || gameState === 'finished') {
+    clearMusicTimer();
+    return undefined;
+  }
+
+  const melody = [
+    523.25, 659.25, 783.99, 659.25,
+    587.33, 698.46, 880, 698.46,
+  ];
+
+  let step = 0;
+
+  tone(melody[0], 0.35, 'triangle', 0.05);
+
+  musicTimerRef.current = window.setInterval(() => {
+    tone(melody[step % melody.length], 0.35, 'triangle', 0.05);
+    step += 1;
+  }, 430);
+
+  return clearMusicTimer;
+}, [soundEnabled, gameState, clearMusicTimer, tone]);
 
     return clearMusicTimer;
   }, [soundEnabled, gameState, clearMusicTimer, tone]);

@@ -773,7 +773,7 @@ export default function KahootCreator() {
   /* ---------------------------------------------------------------- */
 
   return (
-    <div className="min-h-dvh bg-background p-4 pb-28 md:p-8 md:pb-28">
+<div className="min-h-dvh bg-background p-4 pb-48 md:p-8 md:pb-48 lg:pb-28">
       <div className="mx-auto max-w-4xl space-y-6">
 
         {/* Header */}
@@ -1328,7 +1328,7 @@ export default function KahootCreator() {
       </div>
 
       {/* Sticky action bar */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
+<div className="fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-20 border-t border-border bg-card/95 px-4 pt-3 pb-3 backdrop-blur lg:bottom-0 lg:pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto flex max-w-4xl items-center gap-3">
           <p className="hidden min-w-0 flex-1 text-sm text-muted-foreground sm:block">
             <span className="font-semibold text-foreground">

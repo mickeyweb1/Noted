@@ -19,7 +19,8 @@ export const createKahootSocket = () => {
   const url = `${origin}/kahoot`;
   
   const socket = io(url, {
-    transports: ["websocket", "polling"], // polling is a safe fallback behind proxies
+    transports: ["polling", "websocket"],
+upgrade: true,
     reconnection: true,
     reconnectionDelay: 1000,
     reconnectionDelayMax: 5000,

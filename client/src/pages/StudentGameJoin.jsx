@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Gamepad2, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 import api from '../utils/api';
 
@@ -12,8 +12,14 @@ const createPlayerKey = () => {
 };
 
 export default function StudentGameJoin() {
-  const navigate = useNavigate();
-  const [gameCode, setGameCode] = useState('');
+const navigate = useNavigate();
+const location = useLocation();
+
+const passedCode = String(location.state?.code || '')
+  .trim()
+  .toUpperCase();
+
+const [gameCode, setGameCode] = useState(passedCode);
   const [playerName, setPlayerName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
@@ -97,6 +103,7 @@ export default function StudentGameJoin() {
               id="kahoot-code"
               type="text"
               value={gameCode}
+              readOnly={Boolean(passedCode)}
               onChange={(event) => {
                 setError('');
                 setGameCode(event.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 10));

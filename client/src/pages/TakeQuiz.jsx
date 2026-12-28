@@ -534,13 +534,12 @@ export default function TakeQuiz() {
       const data = res.data.data;
 
       // ✅ FIX: Separate Kahoot and Game Show routing
-      if (data.gameMode === "kahoot") {
-        sessionStorage.setItem("kahoot_code", trimmed);
-        sessionStorage.setItem("kahoot_quizId", data.quizId);
-        sessionStorage.setItem("kahoot_title", data.title);
-        navigate("/game-play");
-        return;
-      }
+if (data.gameMode === "kahoot") {
+  navigate("/game-join", {
+    state: { code: trimmed },
+  });
+  return;
+}
 
       if (data.gameMode === "gameShow") {
         navigate(`/game-show-lobby?code=${trimmed}`);
