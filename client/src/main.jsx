@@ -26,3 +26,25 @@ if (rootElement.dataset.notedPrerendered === "true") {
 } else {
   createRoot(rootElement).render(app);
 }
+
+// Register the Service Worker in production.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  const registerServiceWorker = () => {
+    navigator.serviceWorker
+      .register("/sw.js", { scope: "/" })
+      .catch((error) => {
+        console.error(
+          "Noted Service Worker registration failed:",
+          error
+        );
+      });
+  };
+
+  if (document.readyState === "complete") {
+    registerServiceWorker();
+  } else {
+    window.addEventListener("load", registerServiceWorker, {
+      once: true,
+    });
+  }
+}
