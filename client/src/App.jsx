@@ -57,7 +57,9 @@ const StudyReview = lazy(() => import("./pages/Dashboard/StudyReview"));
 const StudentSetting = lazy(() => import("./pages/Dashboard/setting"));
 const MusicGenerator = lazy(() => import("./pages/MusicGenerator"));
 const StudentDirectorys = lazy(() => import("./pages/Dashboard/StudentDirectory"));
-const BattleArena = lazy(() => import("./pages/Dashboard/BattleArena"));
+const BattleArenaPage = lazy(() =>
+  import("./pages/Dashboard/BattleArenaPage")
+);
 const VideoGenerator = lazy(() => import("./pages/VideoGenerator"));
 const PodcastGenerator = lazy(() => import("./pages/PodcastGenerator"));
 
@@ -133,7 +135,7 @@ function App() {
         <Route path="/dashboard" element={<StudentHome />} />
         <Route path="/revision" element={<Revision />} />
         <Route path="/academic-progress" element={<AcademicProgress />} />
-        <Route path="/battle-arena" element={<BattleArena />} />
+        <Route path="/battle-arena" element={<BattleArenaPage />} />
         <Route path="/ai-teacher" element={<AiTeacher />} />
         <Route path="/aiGenerator" element={<StudentAiGenerator />} />
         <Route path="/ai-flashcards" element={<AiFlashcards />} />

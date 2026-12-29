@@ -12,10 +12,6 @@ import {
   Medal,
   Award,
   Swords,
-  Loader2,
-  Copy,
-  Check,
-  Share2,
   MessageCircle,
   GraduationCap,
 } from "lucide-react";
@@ -40,10 +36,14 @@ export default function StudentHome() {
 
   const currentUser = storedUserInfo.xp !== undefined ? storedUserInfo : user || {};
   const userName = currentUser?.firstName || currentUser?.fullName || "Student";
-  const isPersonalUser = currentUser?.role === "personal_user";
 
   const [libraryData, setLibraryData] = useState([]);
-  const [stats, setStats] = useState({ streak: 0, weeklyStudyDays: 0, totalNotes: 0, totalQuizzes: 0 });
+const [stats, setStats] = useState({
+  streak: 0,
+  weeklyStudyDays: 0,
+  aiCreations: 0,
+  generatedQuizzes: 0,
+});
   const [revisionDue, setRevisionDue] = useState(0);
   const [academicSummary, setAcademicSummary] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -54,17 +54,8 @@ export default function StudentHome() {
   const [studySetRecords, setStudySetRecords] = useState([]);
 
   // Battle Arena States
-  const [classmates, setClassmates] = useState([]);
   const [pendingBattles, setPendingBattles] = useState([]);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
-  const [battleTab, setBattleTab] = useState(isPersonalUser ? "link" : "classmate");
-  const [selectedOpponent, setSelectedOpponent] = useState("");
-  const [battleTopic, setBattleTopic] = useState("");
-  const [isCustomTopic, setIsCustomTopic] = useState(false); // ✅ NEW: Tracks if custom input should be shown
-  const [numQuestions, setNumQuestions] = useState(3);
-  const [isActionLoading, setIsActionLoading] = useState(false);
-  const [generatedLink, setGeneratedLink] = useState("");
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     const refresh = () => api.get('/revision/stats').then((response) => setRevisionDue(response.data?.data?.dueCount || 0)).catch(() => {});
@@ -152,25 +143,34 @@ export default function StudentHome() {
         const weekStartKey = weekStart.toISOString().slice(0, 10);
         const weeklyStudyDays = [...activeDays].filter((day) => day >= weekStartKey && day <= todayKey).length;
         setStats({
-          streak,
-          weeklyStudyDays,
-          totalNotes: allItems.filter((item) => item.type !== "quiz").length,
-          totalQuizzes: allItems.filter((item) => item.type === "quiz").length,
-        });
+  streak,
+  weeklyStudyDays,
+  aiCreations: allItems.filter(
+    (item) => item.type !== "quiz"
+  ).length,
+  generatedQuizzes: allItems.filter(
+    (item) => item.type === "quiz"
+  ).length,
+});
 
         const lbRes = await api.get("/auth/leaderboard?scope=class");
         if (lbRes.data.success) setTopStudents(lbRes.data.data.topUsers.slice(0, 3));
 
-        const classmatesRes = await api.get("/ai/battle/classmates");
-        if (classmatesRes.data.success) setClassmates(classmatesRes.data.data);
-
         const battlesRes = await api.get("/ai/battle/pending");
-        if (battlesRes.data.success) {
-          const incomingBattles = battlesRes.data.data.filter(
-            (b) => b.status === "pending" && b.challengerId !== user?._id && b.challengerId !== currentUser._id
-          );
-          setPendingBattles(incomingBattles);
-        }
+
+if (battlesRes.data.success) {
+  const userId = String(user?._id || currentUser?._id || "");
+
+  const incomingBattles = Array.isArray(battlesRes.data.data)
+    ? battlesRes.data.data.filter(
+        (battle) =>
+          battle.status === "pending" &&
+          String(battle.challengerId) !== userId
+      )
+    : [];
+
+  setPendingBattles(incomingBattles);
+}
       } catch (error) {
         console.error("Failed to fetch dashboard data:", error);
       } finally {
@@ -180,59 +180,12 @@ export default function StudentHome() {
     fetchDashboardData();
   }, [selectedDate, user?._id, currentUser._id]);
 
-  const handleSendChallenge = async () => {
-    if (!selectedOpponent) return alert("Please select an opponent!");
-    setIsActionLoading(true);
-    try {
-      const res = await api.post("/ai/battle/challenge", { opponentId: selectedOpponent, topic: battleTopic || "General Knowledge", numQuestions });
-      if (res.data.success) {
-        alert(res.data.message);
-        setSelectedOpponent("");
-        setBattleTopic("");
-        setIsCustomTopic(false);
-      }
-    } catch (error) {
-      alert(error.response?.data?.message || "Failed to send challenge.");
-    } finally {
-      setIsActionLoading(false);
-    }
-  };
-
-  const handleGenerateLink = async () => {
-    setIsActionLoading(true);
-    try {
-      const res = await api.post("/ai/battle/generate-link", { topic: battleTopic || "General Knowledge", numQuestions });
-      if (res.data.success) {
-        setGeneratedLink(res.data.data.battleLink);
-        setCopied(false);
-      }
-    } catch (error) { 
-      alert(error.response?.data?.message || "Failed to generate link."); 
-    } finally { 
-      setIsActionLoading(false); 
-    }
-  };
-
-  const copyLink = () => {
-    navigator.clipboard.writeText(generatedLink);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   const studySetCards = studySetRecords.map((set) => {
     const cards = Array.isArray(set.flashcards) ? set.flashcards : [];
     const mastered = cards.filter((card) => Number(card.repetitions || 0) >= 3).length;
     const mastery = cards.length ? Math.round((mastered / cards.length) * 100) : 0;
     return { ...set, mastery, mastered, totalCards: cards.length };
   }).sort((a, b) => (b.mastery || 0) - (a.mastery || 0));
-
-  const strongestStudySet = studySetCards[0] || null;
-  const reviewReadyStudySet = studySetCards.filter((set) => set.totalCards > 0).sort((a, b) => b.totalCards - a.totalCards)[0] || null;
-
-  const shareToWhatsApp = () => {
-    const message = `Hey! I challenge you to a ${numQuestions}-question study battle on Noted about "${battleTopic || "General Knowledge"}". Click here to accept: ${generatedLink}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(message)}`, "_blank");
-  };
 
   const handleAcceptBattle = (battle) => {
     navigate(`/battle-arena?battleId=${battle._id}`);
@@ -244,44 +197,6 @@ export default function StudentHome() {
     return <Award className="w-4 h-4 text-amber-700" />;
   };
 
-  // ✅ Helper component for the Topic Selector to keep code clean and reusable
-  const TopicSelector = () => (
-    <div className="space-y-2">
-      <label className="text-xs font-medium text-foreground">Select Topic</label>
-      <select 
-        value={isCustomTopic ? "custom" : battleTopic} 
-        onChange={(e) => {
-          if (e.target.value === "custom") {
-            setIsCustomTopic(true);
-            setBattleTopic("");
-          } else {
-            setIsCustomTopic(false);
-            setBattleTopic(e.target.value);
-          }
-        }} 
-        className="w-full h-10 rounded-lg border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
-      >
-        <option value="">Choose from your library...</option>
-        {libraryData
-          .filter(item => item.type !== "quiz")
-          .map(item => (
-            <option key={item._id} value={item.title}>
-              {item.title}
-            </option>
-          ))}
-        <option value="custom">--- Or enter custom topic ---</option>
-      </select>
-      {isCustomTopic && (
-        <input 
-          type="text" 
-          placeholder="Enter custom topic (e.g., Biology)" 
-          value={battleTopic} 
-          onChange={(e) => setBattleTopic(e.target.value)} 
-          className="w-full h-10 rounded-lg border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand mt-2"
-        />
-      )}
-    </div>
-  );
 
   return (
     <section className="w-full max-w-7xl mx-auto space-y-5 px-3 py-4 sm:px-5 sm:py-6 lg:space-y-6 lg:px-6">
@@ -291,9 +206,19 @@ export default function StudentHome() {
         <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-electric/20 rounded-full blur-3xl" />
         <div className="relative z-10 flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-end">
           <div className="min-w-0 space-y-2">
-            <p className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-brand animate-pulse" /> {dateInfo}
-            </p>
+<div className="flex flex-wrap items-center gap-2">
+  <p className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+    <span className="h-2 w-2 animate-pulse rounded-full bg-brand" />
+    {dateInfo}
+  </p>
+
+  <span className="inline-flex items-center gap-1.5 rounded-full border border-brand/20 bg-brand/10 px-3 py-1 text-xs font-semibold text-brand">
+    <Zap className="h-3.5 w-3.5" />
+    Level {currentUser?.level || 1}
+    <span className="opacity-60">·</span>
+    {currentUser?.xp || 0} XP
+  </span>
+</div>
             <h2 className="max-w-2xl text-2xl font-display font-bold leading-tight text-foreground sm:text-3xl lg:text-4xl">
               {period}, {userName}! <br />
               <span className="text-muted-foreground">Ready to learn something new?</span>
@@ -315,90 +240,134 @@ export default function StudentHome() {
 
       <PlanUpgradeBanner />
 
-      <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5" aria-label="Study set insights">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
-              <BookOpen className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="font-semibold text-foreground">Study Set insights</h2>
-              <p className="mt-0.5 text-sm text-muted-foreground">Your personalized study momentum across all generated sets.</p>
+{/* Combined Study Sets Overview */}
+<section
+  className="space-y-5 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5"
+  aria-label="Study sets overview"
+>
+  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex items-center gap-3">
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
+        <BookOpen className="h-5 w-5" />
+      </span>
+
+      <div>
+        <h2 className="font-semibold text-foreground">
+          Your Study Sets
+        </h2>
+        <p className="mt-0.5 text-sm text-muted-foreground">
+          Track your study materials and learning progress.
+        </p>
+      </div>
+    </div>
+
+    <NavLink
+      to="/study-sets"
+      className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-accent"
+    >
+      Manage Study Sets
+      <ArrowRight className="h-4 w-4" />
+    </NavLink>
+  </div>
+
+  {/* Study Set Statistics */}
+  <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-3">
+    <div className="rounded-xl border border-border bg-muted/30 p-4">
+      <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+        Total Sets
+      </p>
+      <p className="mt-2 text-2xl font-display font-bold text-foreground">
+        {studySetInsights.totalSets}
+      </p>
+    </div>
+
+    <div className="rounded-xl border border-border bg-muted/30 p-4">
+      <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+        Average Mastery
+      </p>
+      <p className="mt-2 text-2xl font-display font-bold text-foreground">
+        {studySetInsights.averageMastery}%
+      </p>
+    </div>
+
+    <div className="rounded-xl border border-border bg-muted/30 p-4">
+      <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+        Shared Sets
+      </p>
+      <p className="mt-2 text-2xl font-display font-bold text-foreground">
+        {studySetInsights.sharedSets}
+      </p>
+    </div>
+  </div>
+
+  {/* Recent Study Sets */}
+  <div className="space-y-3">
+    <div className="flex items-center justify-between">
+      <h3 className="text-sm font-semibold text-foreground">
+        Your Best Performing Sets
+      </h3>
+      <span className="text-xs text-muted-foreground">
+        Top 3
+      </span>
+    </div>
+
+    {studySetCards.length === 0 ? (
+      <div className="rounded-xl border border-dashed border-border bg-muted/20 p-6 text-center">
+        <BookOpen className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
+
+        <p className="font-medium text-foreground">
+          No Study Sets yet
+        </p>
+
+        <p className="mt-1 text-sm text-muted-foreground">
+          Create your first Study Set to start tracking your progress.
+        </p>
+
+        <NavLink
+          to="/study-sets"
+          className="mt-4 inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground hover:bg-brand/90"
+        >
+          Create Study Set
+          <ArrowRight className="h-4 w-4" />
+        </NavLink>
+      </div>
+    ) : (
+      studySetCards.slice(0, 3).map((set) => (
+        <NavLink
+          key={set._id}
+          to={`/study-sets/${set._id}`}
+          className="block rounded-xl border border-border bg-background p-3 transition-colors hover:border-brand/30 hover:bg-accent/30"
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-foreground">
+                {set.title}
+              </p>
+
+              <p className="mt-1 text-xs text-muted-foreground">
+                {set.totalCards} flashcards · {set.mastered} mastered
+              </p>
+            </div>
+
+            <div className="shrink-0 text-right">
+              <p className="text-sm font-bold text-brand">
+                {set.mastery}%
+              </p>
+              <ArrowRight className="ml-auto mt-1 h-3.5 w-3.5 text-muted-foreground" />
             </div>
           </div>
-          <NavLink to="/study-sets" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-accent">
-            Manage sets <ArrowRight className="h-4 w-4" />
-          </NavLink>
-        </div>
-        <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-3">
-          <div className="rounded-xl border border-border bg-muted/30 p-4">
-            <div className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Total sets</div>
-            <div className="mt-2 text-2xl font-display font-bold text-foreground">{studySetInsights.totalSets}</div>
-          </div>
-          <div className="rounded-xl border border-border bg-muted/30 p-4">
-            <div className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Shared</div>
-            <div className="mt-2 text-2xl font-display font-bold text-foreground">{studySetInsights.sharedSets}</div>
-          </div>
-          <div className="rounded-xl border border-border bg-muted/30 p-4">
-            <div className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Avg mastery</div>
-            <div className="mt-2 text-2xl font-display font-bold text-foreground">{studySetInsights.averageMastery}%</div>
-          </div>
-        </div>
-      </section>
 
-      <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5" aria-label="Study set performance">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
-              <Brain className="h-5 w-5" />
-            </span>
-            <div>
-              <h2 className="font-semibold text-foreground">Study Set performance</h2>
-              <p className="mt-0.5 text-sm text-muted-foreground">A quick drill-down across your generated study sets.</p>
-            </div>
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full rounded-full bg-brand transition-all"
+              style={{ width: `${set.mastery}%` }}
+            />
           </div>
-          <NavLink to="/study-sets" className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-semibold text-foreground hover:bg-accent">
-            Open all sets <ArrowRight className="h-4 w-4" />
-          </NavLink>
-        </div>
-
-        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-          <div className="rounded-xl border border-border bg-muted/30 p-4">
-            <div className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Strongest set</div>
-            <div className="mt-2 text-lg font-bold text-foreground">{strongestStudySet ? strongestStudySet.title : 'No sets yet'}</div>
-            <div className="mt-1 text-sm text-muted-foreground">{strongestStudySet ? `${strongestStudySet.mastery}% mastery` : 'Create your first set to begin tracking progress.'}</div>
-          </div>
-          <div className="rounded-xl border border-border bg-muted/30 p-4">
-            <div className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Largest set</div>
-            <div className="mt-2 text-lg font-bold text-foreground">{reviewReadyStudySet ? reviewReadyStudySet.title : 'No sets yet'}</div>
-            <div className="mt-1 text-sm text-muted-foreground">{reviewReadyStudySet ? `${reviewReadyStudySet.totalCards} cards` : 'Storage will appear here once you create a set.'}</div>
-          </div>
-          <div className="rounded-xl border border-border bg-muted/30 p-4">
-            <div className="text-xs font-medium uppercase tracking-[0.08em] text-muted-foreground">Shared access</div>
-            <div className="mt-2 text-lg font-bold text-foreground">{studySetInsights.sharedSets}</div>
-            <div className="mt-1 text-sm text-muted-foreground">Shared sets are ready to send or copy.</div>
-          </div>
-        </div>
-
-        <div className="mt-4 space-y-3">
-          {studySetCards.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-border bg-muted/20 p-4 text-sm text-muted-foreground">You haven’t created a Study Set yet. Build one to unlock mastery analytics.</div>
-          ) : (
-            studySetCards.slice(0, 3).map((set) => (
-              <div key={set._id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background p-3">
-                <div className="min-w-0">
-                  <div className="truncate font-semibold text-foreground">{set.title}</div>
-                  <div className="mt-1 text-xs text-muted-foreground">{set.totalCards} cards · {set.share?.isEnabled ? 'Shared' : 'Private'}</div>
-                </div>
-                <div className="text-right">
-                  <div className="text-sm font-semibold text-brand">{set.mastery}%</div>
-                  <div className="text-[10px] uppercase tracking-[0.08em] text-muted-foreground">Mastery</div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </section>
+        </NavLink>
+      ))
+    )}
+  </div>
+</section>
 
       <section className="flex flex-col gap-4 rounded-2xl border border-border bg-card p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5" aria-label="Revision due">
         <div className="flex items-start gap-3">
@@ -454,60 +423,126 @@ export default function StudentHome() {
       <div className="grid min-w-0 grid-cols-1 gap-5 lg:grid-cols-3 lg:gap-6">
         {/* Left Column: Stats & Recent Notes */}
         <div className="min-w-0 space-y-5 lg:col-span-2 lg:space-y-6">
-          <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4 sm:gap-4">
-            <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
-              <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                <Trophy className="h-4 w-4 text-flame" /> Study Streak
-              </div>
-              <span className="text-2xl font-display font-bold text-foreground">{isLoading ? "..." : `${stats.streak} ${stats.streak === 1 ? "Day" : "Days"}`}</span>
-              <div className="mt-1 space-y-2" aria-label={`${Math.min(stats.weeklyStudyDays, WEEKLY_STUDY_GOAL)} of ${WEEKLY_STUDY_GOAL} study days toward this week's gentle goal`}>
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="font-medium text-foreground">Weekly goal</span>
-                  <span className="tabular-nums text-muted-foreground">{isLoading ? "..." : `${Math.min(stats.weeklyStudyDays, WEEKLY_STUDY_GOAL)}/${WEEKLY_STUDY_GOAL} days`}</span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-                  <div className="h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${Math.min(100, (stats.weeklyStudyDays / WEEKLY_STUDY_GOAL) * 100)}%` }} />
-                </div>
-                <p className="text-xs leading-5 text-muted-foreground">
-                  {isLoading ? "Loading your study activity…" : stats.weeklyStudyDays >= WEEKLY_STUDY_GOAL ? "Goal reached. Anything extra is a bonus." : "Any 3 days this week counts. No pressure to study every day."}
-                </p>
-              </div>
-            </div>
-            <div className="flex min-w-0 flex-col gap-1 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
-              <div className="flex items-center gap-2 text-muted-foreground text-sm font-medium">
-                <BookOpen className="w-4 h-4 text-brand" /> Total Notes
-              </div>
-              <span className="text-2xl font-display font-bold text-foreground">{isLoading ? "..." : stats.totalNotes}</span>
-            </div>
-            <div className="flex min-w-0 flex-col gap-1 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
-              <div className="flex items-center gap-2 text-muted-foreground text-sm font-medium">
-                <Brain className="w-4 h-4 text-electric" /> Quizzes Taken
-              </div>
-              <span className="text-2xl font-display font-bold text-foreground">{isLoading ? "..." : stats.totalQuizzes}</span>
-            </div>
-            <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-brand/20 bg-gradient-to-br from-brand/10 to-electric/10 p-4 shadow-sm sm:p-5">
-              <div className="flex min-w-0 items-center justify-between gap-2">
-                <div className="flex min-w-0 items-center gap-2 text-sm font-medium text-brand">
-                  <Zap className="w-4 h-4" /> Level {currentUser?.level || 1}
-                </div>
-                <input
-                  type="date"
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="h-7 w-28 max-w-[45%] rounded-md border border-brand/20 bg-white/50 px-1.5 text-[0.7rem] text-foreground focus:outline-none focus:ring-1 focus:ring-brand sm:w-32 sm:px-2 sm:text-xs"
-                />
-              </div>
-              <div className="mt-1 min-w-0">
-                <span className="text-xs text-muted-foreground mb-1 block">{currentUser?.xp || 0} XP Total</span>
-                <span className="text-2xl font-display font-bold text-foreground">{isLoading ? "..." : formatTime(focusData.dailyMinutes)}</span>
-                <p className="text-xs text-muted-foreground">Studied on this day</p>
-              </div>
-              <div className="pt-2 border-t border-brand/10 mt-1 flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">Lifetime Total:</span>
-                <span className="text-sm font-bold text-brand">{isLoading ? "..." : formatTime(Math.round(focusData.totalHours * 60))}</span>
-              </div>
-            </div>
-          </div>
+<div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 xl:grid-cols-4 sm:gap-4">
+
+  {/* Study Streak */}
+  <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
+    <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+      <Trophy className="h-4 w-4 text-brand" />
+      Study Streak
+    </div>
+
+    <span className="text-2xl font-display font-bold text-foreground">
+      {isLoading
+        ? "..."
+        : `${stats.streak} ${stats.streak === 1 ? "Day" : "Days"}`}
+    </span>
+
+    <div className="mt-1 space-y-2">
+      <div className="flex items-center justify-between gap-2 text-xs">
+        <span className="font-medium text-foreground">Weekly Goal</span>
+        <span className="text-muted-foreground">
+          {isLoading
+            ? "..."
+            : `${Math.min(stats.weeklyStudyDays, WEEKLY_STUDY_GOAL)}/${WEEKLY_STUDY_GOAL} days`}
+        </span>
+      </div>
+
+      <div className="h-2 overflow-hidden rounded-full bg-muted">
+        <div
+          className="h-full rounded-full bg-brand transition-all"
+          style={{
+            width: `${Math.min(
+              100,
+              (stats.weeklyStudyDays / WEEKLY_STUDY_GOAL) * 100
+            )}%`,
+          }}
+        />
+      </div>
+
+      <p className="text-xs text-muted-foreground">
+        {isLoading
+          ? "Loading activity..."
+          : stats.weeklyStudyDays >= WEEKLY_STUDY_GOAL
+            ? "Weekly goal reached!"
+            : "Aim for any 3 study days this week."}
+      </p>
+    </div>
+  </div>
+
+  {/* AI Creations */}
+  <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
+    <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+      <Sparkles className="h-4 w-4 text-brand" />
+      AI Creations
+    </div>
+
+    <span className="text-2xl font-display font-bold text-foreground">
+      {isLoading ? "..." : stats.aiCreations}
+    </span>
+
+    <p className="text-xs text-muted-foreground">
+      Your generated learning materials.
+    </p>
+  </div>
+
+  {/* Generated Quizzes */}
+  <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
+    <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+      <Brain className="h-4 w-4 text-electric" />
+      Quizzes Generated
+    </div>
+
+    <span className="text-2xl font-display font-bold text-foreground">
+      {isLoading ? "..." : stats.generatedQuizzes}
+    </span>
+
+    <p className="text-xs text-muted-foreground">
+      AI quizzes saved in your library.
+    </p>
+  </div>
+
+  {/* Focus Time */}
+  <div className="flex min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
+    <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+        <Clock className="h-4 w-4 text-brand" />
+        Focus Time
+      </div>
+
+      <input
+        type="date"
+        value={selectedDate}
+        max={new Date().toISOString().slice(0, 10)}
+        onChange={(e) => setSelectedDate(e.target.value)}
+        aria-label="Choose focus date"
+        className="h-7 w-28 rounded-md border border-border bg-background px-1.5 text-[10px] text-foreground focus:outline-none focus:ring-1 focus:ring-brand"
+      />
+    </div>
+
+    <span className="text-2xl font-display font-bold text-foreground">
+      {isLoading ? "..." : formatTime(focusData.dailyMinutes)}
+    </span>
+
+    <p className="text-xs text-muted-foreground">
+      Focus time on selected day.
+    </p>
+
+    <div className="mt-1 border-t border-border pt-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs text-muted-foreground">
+          Lifetime total
+        </span>
+
+        <span className="text-sm font-bold text-brand">
+          {isLoading
+            ? "..."
+            : formatTime(Math.round(focusData.totalHours * 60))}
+        </span>
+      </div>
+    </div>
+  </div>
+</div>
 
           <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4 sm:p-5">
@@ -521,7 +556,7 @@ export default function StudentHome() {
             ) : libraryData.length === 0 ? (
               <div className="p-8 text-center text-muted-foreground">
                 <BookOpen className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                <p>No notes generated yet.</p>
+                <p>No activity yet. Start creating something with Noted!</p>
               </div>
             ) : (
               <div className="divide-y divide-border">
@@ -545,160 +580,131 @@ export default function StudentHome() {
         </div>
 
         {/* Right Column: Widgets */}
-        <div className="min-w-0 space-y-5 lg:space-y-6">
-          {/* Active Battle Widget */}
-          {pendingBattles.length > 0 && (
-            <div className="rounded-xl border-2 border-electric/30 bg-gradient-to-br from-electric/5 to-brand/5 p-4 shadow-sm sm:p-5 relative overflow-hidden animate-pulse">
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="font-display font-bold text-foreground flex items-center gap-2">
-                  <Swords className="w-5 h-5 text-electric" /> Battle Waiting!
-                </h3>
-              </div>
-              <p className="text-sm text-muted-foreground mb-3">You have a battle ready to start or join.</p>
-              <button onClick={() => handleAcceptBattle(pendingBattles[0])} className="w-full py-2 rounded-lg bg-electric text-electric-foreground text-sm font-bold hover:bg-electric/90 transition-colors">
-                Enter Arena Now
-              </button>
-            </div>
-          )}
+{/* Right Column: Widgets */}
+<div className="min-w-0 space-y-5 lg:space-y-6">
 
-          {/* Battle Arena Card */}
-          <div className="rounded-xl border-2 border-brand/30 bg-gradient-to-br from-brand/5 to-electric/5 p-4 shadow-sm sm:p-5 relative overflow-hidden">
-            <div className="absolute top-0 right-0 w-20 h-20 bg-brand/10 rounded-full blur-2xl -mr-10 -mt-10" />
-            <div className="flex items-center justify-between mb-4 relative z-10">
-              <h3 className="font-display font-bold text-foreground flex items-center gap-2">
-                <Swords className="w-5 h-5 text-brand" /> Battle Arena
-              </h3>
-              <span className="text-[10px] font-bold uppercase tracking-wider text-brand bg-brand/10 px-2 py-1 rounded-full">Live</span>
-            </div>
+  {/* Incoming Battle */}
+  {pendingBattles.length > 0 && (
+    <div className="rounded-xl border border-electric/30 bg-gradient-to-br from-electric/5 to-brand/5 p-4 shadow-sm sm:p-5">
+      <div className="mb-3 flex items-center gap-2">
+        <Swords className="h-5 w-5 text-electric" />
+        <h3 className="font-display font-bold text-foreground">
+          Battle Challenge
+        </h3>
+      </div>
 
-            {pendingBattles.length > 0 ? (
-              <div className="space-y-3 relative z-10">
-                <p className="text-sm text-muted-foreground font-medium">🔥 You have been challenged!</p>
-                {pendingBattles.slice(0, 1).map((battle) => (
-                  <div key={battle._id} className="p-3 rounded-lg bg-card border border-brand/20 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-semibold text-foreground">{battle.challengerName}</span>
-                      <span className="text-xs text-muted-foreground">vs You</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">Topic: {battle.topic} ({battle.questions?.length || 3} Qs)</p>
-                    <button onClick={() => handleAcceptBattle(battle)} className="w-full py-2 rounded-lg bg-brand text-brand-foreground text-sm font-bold hover:bg-brand/90 transition-colors flex items-center justify-center gap-2">
-                      <Swords className="w-4 h-4" /> Accept Challenge
-                    </button>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="relative z-10">
-                <div className="flex bg-background/50 rounded-lg p-1 mb-4 border border-border">
-                  {!isPersonalUser && (
-                    <button onClick={() => setBattleTab("classmate")} className={`flex-1 py-1.5 text-xs font-semibold rounded-md transition-all ${battleTab === "classmate" ? "bg-brand text-brand-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
-                      Classmate
-                    </button>
-                  )}
-                  <button onClick={() => setBattleTab("link")} className={`flex-1 py-1.5 text-xs font-semibold rounded-md transition-all ${battleTab === "link" ? "bg-brand text-brand-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>
-                    Invite Link
-                  </button>
-                </div>
+      <p className="text-sm text-muted-foreground">
+        {pendingBattles.length === 1
+          ? "Someone has challenged you."
+          : `You have ${pendingBattles.length} pending challenges.`}
+      </p>
 
-                {battleTab === "classmate" && !isPersonalUser && (
-                  <div className="space-y-3">
-                    <select value={selectedOpponent} onChange={(e) => setSelectedOpponent(e.target.value)} className="w-full h-10 rounded-lg border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand">
-                      <option value="">Select a classmate...</option>
-                      {classmates.map((c) => (<option key={c._id} value={c._id}>{c.fullName} (Lvl {c.level})</option>))}
-                    </select>
-                    
-                    {/* ✅ UPDATED: Uses the reusable TopicSelector */}
-                    <TopicSelector />
-                    
-                    <select value={numQuestions} onChange={(e) => setNumQuestions(Number(e.target.value))} className="w-full h-10 rounded-lg border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand">
-                      <option value={3}>3 Questions (Quick)</option>
-                      <option value={5}>5 Questions (Standard)</option>
-                      <option value={10}>10 Questions (Marathon)</option>
-                    </select>
-                    <button onClick={handleSendChallenge} disabled={isActionLoading || !selectedOpponent} className="w-full py-2.5 rounded-lg bg-brand text-brand-foreground text-sm font-bold hover:bg-brand/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
-                      {isActionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Swords className="w-4 h-4" />}
-                      {isActionLoading ? "Generating..." : "Send Challenge"}
-                    </button>
-                  </div>
-                )}
+      <p className="mt-2 text-sm font-semibold text-foreground">
+        {pendingBattles[0].challengerName}
+      </p>
 
-                {battleTab === "link" && (
-                  <div className="space-y-3">
-                    <p className="text-xs text-muted-foreground">Generate a secure link and share it via WhatsApp. The receiver will get the exact quiz you set up!</p>
-                    
-                    {/* ✅ UPDATED: Uses the reusable TopicSelector */}
-                    <TopicSelector />
-                    
-                    <select value={numQuestions} onChange={(e) => setNumQuestions(Number(e.target.value))} className="w-full h-10 rounded-lg border border-border bg-background px-3 text-sm focus:outline-none focus:ring-2 focus:ring-brand">
-                      <option value={3}>3 Questions (Quick)</option>
-                      <option value={5}>5 Questions (Standard)</option>
-                      <option value={10}>10 Questions (Marathon)</option>
-                    </select>
+      <p className="mt-1 text-xs text-muted-foreground">
+        {pendingBattles[0].topic} ·{" "}
+        {pendingBattles[0].questions?.length || 3} questions
+      </p>
 
-                    {!generatedLink ? (
-                      <button onClick={handleGenerateLink} disabled={isActionLoading} className="w-full py-2.5 rounded-lg bg-brand text-brand-foreground text-sm font-bold hover:bg-brand/90 transition-colors disabled:opacity-50 flex items-center justify-center gap-2">
-                        {isActionLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Copy className="w-4 h-4" />}
-                        {isActionLoading ? "Creating Link..." : "Generate Challenge Link"}
-                      </button>
-                    ) : (
-                      <div className="space-y-3">
-                        <div className="flex items-center gap-2 p-2 rounded-lg bg-background border border-border">
-                          <input readOnly value={generatedLink} className="flex-1 bg-transparent text-xs text-foreground focus:outline-none truncate" />
-                          <button onClick={copyLink} className="p-1.5 rounded-md hover:bg-muted text-brand transition-colors" title="Copy to clipboard">
-                            {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                          </button>
-                        </div>
-                        <button 
-                          onClick={() => {
-                            const inviteCode = generatedLink.split('invite=')[1];
-                            navigate(`/battle-arena?host=true&invite=${inviteCode}`);
-                          }}
-                          className="w-full py-2.5 rounded-lg bg-electric text-electric-foreground text-sm font-bold hover:bg-electric/90 transition-colors flex items-center justify-center gap-2 shadow-lg shadow-electric/20"
-                        >
-                          <Swords className="w-4 h-4" /> Enter Arena & Wait
-                        </button>
-                        <button onClick={shareToWhatsApp} className="w-full py-2.5 rounded-lg bg-green-600 text-white text-sm font-bold hover:bg-green-700 transition-colors flex items-center justify-center gap-2">
-                          <Share2 className="w-4 h-4" /> Share to WhatsApp
-                        </button>
-                        <button onClick={() => { setGeneratedLink(""); setBattleTopic(""); setIsCustomTopic(false); }} className="w-full text-xs text-muted-foreground hover:text-foreground underline">
-                          Generate New Link
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
+      <button
+        type="button"
+        onClick={() => handleAcceptBattle(pendingBattles[0])}
+        className="mt-4 w-full rounded-lg bg-electric py-2.5 text-sm font-bold text-electric-foreground hover:bg-electric/90"
+      >
+        Accept Challenge
+      </button>
 
-          {/* Top 3 This Week Widget */}
-          <div className="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-display font-semibold text-foreground flex items-center gap-2">
-                <Trophy className="w-4 h-4 text-brand" /> Top 3 This Week
-              </h3>
-              <NavLink to="/leaderboard" className="text-xs font-medium text-brand hover:underline">View All</NavLink>
-            </div>
-            <div className="space-y-3">
-              {isLoading ? (
-                <div className="text-sm text-muted-foreground text-center py-2">Loading...</div>
-              ) : topStudents.length > 0 ? (
-                topStudents.map((student, index) => (
-                  <div key={student._id} className="flex items-center gap-3 p-2.5 rounded-lg bg-muted/30 border border-border hover:bg-muted/50 transition-colors">
-                    <div className="w-6 flex justify-center shrink-0">{getRankIcon(index)}</div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-foreground truncate">{student.fullName}</p>
-                      <p className="text-xs text-muted-foreground">Level {student.level}</p>
-                    </div>
-                    <span className="text-sm font-bold text-brand shrink-0">{student.xp} XP</span>
-                  </div>
-                ))
-              ) : (
-                <div className="text-sm text-muted-foreground text-center py-2">No class data yet. Be the first!</div>
-              )}
-            </div>
-          </div>
+      <NavLink
+        to="/battle-arena"
+        className="mt-3 flex items-center justify-center gap-2 text-xs font-semibold text-brand hover:underline"
+      >
+        View all challenges
+        <ArrowRight className="h-3.5 w-3.5" />
+      </NavLink>
+    </div>
+  )}
+
+  {/* Battle Arena Shortcut */}
+  <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+    <div className="flex items-center gap-3">
+      <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand/10 text-brand">
+        <Swords className="h-5 w-5" />
+      </div>
+
+      <div>
+<h3 className="font-display font-semibold text-foreground">
+  Recent Activity
+</h3>
+        <p className="text-xs text-muted-foreground">
+          Challenge friends and classmates.
+        </p>
+      </div>
+    </div>
+
+    <NavLink
+      to="/battle-arena"
+      className="mt-4 flex h-10 items-center justify-center gap-2 rounded-lg bg-brand px-4 text-sm font-semibold text-brand-foreground hover:bg-brand/90"
+    >
+      Open Arena
+      <ArrowRight className="h-4 w-4" />
+    </NavLink>
+  </div>
+
+  {/* Class Leaderboard */}
+  <div className="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">
+    <div className="mb-4 flex items-center justify-between">
+      <h3 className="flex items-center gap-2 font-display font-semibold text-foreground">
+        <Trophy className="h-4 w-4 text-brand" />
+        Top Students in Your Class
+      </h3>
+
+      <NavLink
+        to="/leaderboard"
+        className="text-xs font-medium text-brand hover:underline"
+      >
+        View All
+      </NavLink>
+    </div>
+
+    <div className="space-y-3">
+      {isLoading ? (
+        <div className="py-2 text-center text-sm text-muted-foreground">
+          Loading...
         </div>
+      ) : topStudents.length > 0 ? (
+        topStudents.map((student, index) => (
+          <div
+            key={student._id}
+            className="flex items-center gap-3 rounded-lg border border-border bg-muted/30 p-2.5 transition-colors hover:bg-muted/50"
+          >
+            <div className="flex w-6 shrink-0 justify-center">
+              {getRankIcon(index)}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-foreground">
+                {student.fullName}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Level {student.level}
+              </p>
+            </div>
+
+            <span className="shrink-0 text-sm font-bold text-brand">
+              {student.xp} XP
+            </span>
+          </div>
+        ))
+      ) : (
+        <div className="py-2 text-center text-sm text-muted-foreground">
+          No class data yet. Be the first!
+        </div>
+      )}
+    </div>
+  </div>
+</div>
       </div>
       
       {/* ✅ FLOATING FEEDBACK BUTTON & MODAL */}

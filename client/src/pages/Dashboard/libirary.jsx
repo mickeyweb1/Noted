@@ -8,7 +8,7 @@ import {
 import api from "../../utils/api";
 import AudioPlayer from "../../components/AudioPlayer";
 import ReactMarkdown from "react-markdown";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import remarkGfm from "remark-gfm";
 import { useMusic } from "../../context/MusicContext";
 
@@ -113,10 +113,14 @@ const Lyrics = ({ text }) => (
 /* ---------- Page ---------- */
 export default function StudentLibrary() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+
   const [activeTab, setActiveTab] = useState("my-library");
   const [viewStyle, setViewStyle] = useState("grid");
   const [activeFilter, setActiveFilter] = useState("all");
-  const [searchTerm, setSearchTerm] = useState("");
+  const [searchTerm, setSearchTerm] = useState(
+    () => searchParams.get("search") || ""
+  );
   const [myGenerations, setMyGenerations] = useState([]);
   const [studySetLoadError, setStudySetLoadError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -189,6 +193,17 @@ export default function StudentLibrary() {
       setIsLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+  const query = searchParams.get("search") || "";
+
+  setSearchTerm(query);
+
+  if (query) {
+    setActiveTab("my-library");
+    setActiveFilter("all");
+  }
+}, [searchParams]);
 
   useEffect(() => { fetchLibrary(); }, [fetchLibrary]);
 
