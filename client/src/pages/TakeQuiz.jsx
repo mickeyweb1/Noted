@@ -265,13 +265,56 @@ export default function TakeQuiz() {
     } catch { /* storage full/unavailable */ }
   };
 
-  const clearLocalQuizState = () => {
-    try {
-      localStorage.removeItem(pendingKey);
-      localStorage.removeItem(tabKey);
-      localStorage.removeItem(draftKey);
-    } catch { /* ignore */ }
-  };
+const clearStoredQuizState = (targetCode) => {
+  try {
+    localStorage.removeItem(`${PENDING_PREFIX}${targetCode}`);
+    localStorage.removeItem(`${TABCOUNT_PREFIX}${targetCode}`);
+    localStorage.removeItem(`${DRAFT_PREFIX}${targetCode}`);
+  } catch {
+    // Ignore storage errors.
+  }
+};
+
+const clearLocalQuizState = () => {
+  clearStoredQuizState(code);
+};
+
+const recoverSubmittedQuiz = useCallback(async (targetCode, saved) => {
+  const identity = saved?.studentInfo;
+
+  if (
+    typeof identity?.name !== 'string' ||
+    !identity.name.trim() ||
+    typeof identity?.surname !== 'string' ||
+    !identity.surname.trim()
+  ) {
+    return false;
+  }
+
+  const response = await api.post('/quiz/submission/recover', {
+    code: targetCode,
+    studentName: identity.name,
+    studentSurname: identity.surname,
+  });
+
+  const recovered = response.data?.data;
+
+  if (!recovered?.result || !recovered?.quiz) {
+    throw new Error('The recovered quiz result was incomplete.');
+  }
+
+  setStudentInfo(recovered.studentInfo);
+  setQuizData(recovered.quiz);
+  setResult(recovered.result);
+  setError('');
+
+  // Clear local data only after successfully recovering the result.
+  clearStoredQuizState(targetCode);
+
+  setStep('result');
+
+  return true;
+}, []);
 
   useEffect(() => {
     if (step === "quiz" && isPaginated) window.scrollTo({ top: 0, behavior: "smooth" });
@@ -361,43 +404,79 @@ export default function TakeQuiz() {
     return () => clearTimeout(saveTimer);
   }, [answers, studentInfo, currentIndex, step, code, quizData, draftKey]);
 
-  const attemptSync = useCallback(async () => {
-    if (syncingRef.current) return;
-    const raw = localStorage.getItem(pendingKey);
-    if (!raw || !quizData) return;
+const attemptSync = useCallback(async () => {
+  if (syncingRef.current) return;
 
-    syncingRef.current = true;
-    setIsSyncing(true);
-    try {
-      const saved = JSON.parse(raw);
-      const formatted = quizData.questions.map((q) => ({ questionId: q._id, selectedAnswer: saved.answers?.[q._id] || null }));
-      const res = await api.post("/quiz/submit", {
-        code,
-        studentName: saved.studentInfo.name,
-        studentSurname: saved.studentInfo.surname,
-        studentClass: saved.studentInfo.className,
-        answers: formatted,
-        tabSwitchCount: saved.tabSwitchCount || 0,
-      });
-      clearLocalQuizState();
-      setStudentInfo(saved.studentInfo);
-      setResult(res.data);
-      setStep("result");
-    } catch (err) {
-      const status = err.response?.status;
-      if (status === 409) {
-        clearLocalQuizState();
-        setStep("already-submitted");
-      } else if (status && status < 500) {
-        clearLocalQuizState();
-        setError(err.response?.data?.message || "We couldn't submit your quiz.");
-        setStep("submit-failed");
+  const raw = localStorage.getItem(pendingKey);
+
+  if (!raw || !quizData) return;
+
+  syncingRef.current = true;
+  setIsSyncing(true);
+
+  try {
+    const saved = JSON.parse(raw);
+
+    const formatted = quizData.questions.map((question) => ({
+      questionId: question._id,
+      selectedAnswer: saved.answers?.[question._id] || null,
+    }));
+
+    const response = await api.post('/quiz/submit', {
+      code,
+      studentName: saved.studentInfo.name,
+      studentSurname: saved.studentInfo.surname,
+      studentClass: saved.studentInfo.className,
+      answers: formatted,
+      tabSwitchCount: saved.tabSwitchCount || 0,
+    });
+
+    clearLocalQuizState();
+
+    setStudentInfo(saved.studentInfo);
+    setResult(response.data);
+    setStep('result');
+  } catch (error) {
+    const status = error.response?.status;
+
+    if (status === 409) {
+      // The server may already have saved the submission.
+      try {
+        const recovered = await recoverSubmittedQuiz(code, JSON.parse(raw));
+
+        if (!recovered) {
+          setError(
+            'The submission already exists, but the saved student details could not be verified. Your local answers have been preserved.'
+          );
+
+          setStep('submit-failed');
+        }
+      } catch (recoveryError) {
+        setError(
+          recoveryError.response?.data?.message ||
+          'We could not retrieve your completed result. Your saved answers have been preserved.'
+        );
+
+        const recoveryStatus = recoveryError.response?.status;
+
+        // Retry automatically for network and server failures.
+        if (recoveryStatus && recoveryStatus < 500) {
+          setStep('submit-failed');
+        }
       }
-    } finally {
-      syncingRef.current = false;
-      setIsSyncing(false);
+    } else if (status && status < 500) {
+      setError(
+        error.response?.data?.message ||
+        'We could not submit your quiz. Your saved answers have been preserved.'
+      );
+
+      setStep('submit-failed');
     }
-  }, [code, quizData, pendingKey]);
+  } finally {
+    syncingRef.current = false;
+    setIsSyncing(false);
+  }
+}, [code, quizData, pendingKey, recoverSubmittedQuiz]);
 
   useEffect(() => {
     const handleOffline = () => {
@@ -523,51 +602,111 @@ export default function TakeQuiz() {
     };
   }, [step]);
 
-  const handleValidateCode = async (e) => {
-    e.preventDefault();
-    const trimmed = code.trim();
-    if (trimmed.length < 3) return setError("Code is too short");
-    setError("");
-    setIsValidating(true);
-    try {
-      const res = await api.post("/quiz/validate-code", { code: trimmed });
-      const data = res.data.data;
+const handleValidateCode = async (e) => {
+  e.preventDefault();
 
-      // ✅ FIX: Separate Kahoot and Game Show routing
-if (data.gameMode === "kahoot") {
-  navigate("/game-join", {
-    state: { code: trimmed },
-  });
-  return;
-}
+  const trimmed = code.trim().toUpperCase();
 
-      if (data.gameMode === "gameShow") {
-        navigate(`/game-show-lobby?code=${trimmed}`);
+  if (trimmed.length < 3) {
+    return setError('Code is too short');
+  }
+
+  setError('');
+  setIsValidating(true);
+
+  try {
+    let pendingSubmission = null;
+
+    // Check whether this browser has an unfinished submission.
+    const pendingRaw = localStorage.getItem(
+      `${PENDING_PREFIX}${trimmed}`
+    );
+
+    if (pendingRaw) {
+      try {
+        pendingSubmission = JSON.parse(pendingRaw);
+      } catch {
+        setError(
+          'Your saved submission could not be read. Your local data has not been deleted.'
+        );
+
         return;
       }
 
-      setQuizData(data);
-      setMaxTabSwitches(data.maxTabSwitches);
-      setHasSavedProgress(Boolean(data.hasActiveSession));
-      setTimeLeft(getTotalSeconds(data));
+      // First check whether the server already received it.
+      try {
+        const recovered = await recoverSubmittedQuiz(
+          trimmed,
+          pendingSubmission
+        );
 
-      const pending = localStorage.getItem(`${PENDING_PREFIX}${trimmed}`);
-      if (pending) {
-        try { setStudentInfo(JSON.parse(pending).studentInfo); } catch { /* ignore bad data */ }
-        setStep("offline-waiting");
-        return;
+        if (recovered) {
+          return;
+        }
+      } catch (recoveryError) {
+        // 404 means no completed submission exists yet.
+        // Other errors should not allow us to overwrite recovery state.
+        if (recoveryError.response?.status !== 404) {
+          setError(
+            recoveryError.response?.data?.message ||
+            'We could not check your previous submission. Please try again.'
+          );
+
+          return;
+        }
       }
-      setStep("info");
-    } catch (err) {
-      const status = err.response?.status;
-      if (trimmed === recoveredCode && (status === 400 || status === 404)) {
-        try { localStorage.removeItem(`${PENDING_PREFIX}${trimmed}`); } catch { /* ignore */ }
-      }
-      setError(err.response?.data?.message || "Invalid or already used code.");
-    } finally {
-      setIsValidating(false);
     }
-  };
+
+    // No completed submission was found.
+    // Validate the code and continue with normal offline syncing.
+    const response = await api.post('/quiz/validate-code', {
+      code: trimmed,
+    });
+
+    const data = response.data.data;
+
+    if (data.gameMode === 'kahoot') {
+      navigate('/game-join', {
+        state: { code: trimmed },
+      });
+
+      return;
+    }
+
+    if (data.gameMode === 'gameShow') {
+      navigate(`/game-show-lobby?code=${trimmed}`);
+      return;
+    }
+
+    setQuizData(data);
+    setMaxTabSwitches(data.maxTabSwitches);
+    setHasSavedProgress(Boolean(data.hasActiveSession));
+    setTimeLeft(getTotalSeconds(data));
+
+    if (pendingSubmission) {
+      setStudentInfo(
+        pendingSubmission.studentInfo || {
+          name: '',
+          surname: '',
+          className: '',
+        }
+      );
+
+      setStep('offline-waiting');
+
+      return;
+    }
+
+    setStep('info');
+  } catch (error) {
+    setError(
+      error.response?.data?.message ||
+      'Invalid or already used code.'
+    );
+  } finally {
+    setIsValidating(false);
+  }
+};
 
   const handleStartQuiz = async (e) => {
     e.preventDefault();
@@ -901,6 +1040,7 @@ if (data.gameMode === "kahoot") {
           <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-yellow-500/10"><WifiOff className="h-8 w-8 text-yellow-500" /></div>
           <h1 className="mb-2 text-2xl font-bold text-foreground">Waiting for connection…</h1>
           <p className="mb-6 text-muted-foreground">Your answers are safely stored on this device. We'll submit your quiz automatically as soon as you're back online. Please keep this page open.</p>
+          <ErrorNote>{error}</ErrorNote>
           {isSyncing ? (
             <Loader2 className="mx-auto h-8 w-8 animate-spin text-brand" />
           ) : (
@@ -931,7 +1071,28 @@ if (data.gameMode === "kahoot") {
           <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-2xl bg-destructive/10"><AlertTriangle className="h-8 w-8 text-destructive" /></div>
           <h1 className="mb-2 text-2xl font-bold text-foreground">We couldn't submit your quiz</h1>
           <p className="mb-6 text-muted-foreground">{error || "Something went wrong."} Please tell your teacher.</p>
-          <button type="button" onClick={() => navigate("/")} className={primaryBtn}>Return to home</button>
+          <p className="mb-6 text-muted-foreground">
+  {error || "Your saved answers are still stored on this device."}
+</p>
+
+<button
+  type="button"
+  onClick={() => {
+    setError('');
+    setStep('offline-waiting');
+  }}
+  className={primaryBtn}
+>
+  Retry submission recovery
+</button>
+
+<button
+  type="button"
+  onClick={() => navigate('/')}
+  className={`${secondaryBtn} mt-3 w-full`}
+>
+  Return to home
+</button>
         </div>
       </div>
     );

@@ -656,6 +656,138 @@ router.post('/submit', async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+// Recover a completed submission when the student's browser
+// did not receive the original submission response.
+router.post('/submission/recover', async (req, res, next) => {
+  try {
+    const code = normalizeCode(req.body?.code);
+
+    const studentName =
+      typeof req.body?.studentName === 'string'
+        ? req.body.studentName.trim()
+        : '';
+
+    const studentSurname =
+      typeof req.body?.studentSurname === 'string'
+        ? req.body.studentSurname.trim()
+        : '';
+
+    if (!code || !studentName || !studentSurname) {
+      return res.status(400).json({
+        success: false,
+        message: 'Quiz code, first name and surname are required.',
+      });
+    }
+
+    // Find the quiz associated with this access code.
+    const quiz = await findQuizByCode(code);
+
+    if (!quiz) {
+      return res.status(404).json({
+        success: false,
+        message: 'Completed submission not found.',
+      });
+    }
+
+    // Find the completed submission.
+    const submission = await QuizSubmission.findOne({
+      quiz: quiz._id,
+      accessCode: code,
+    }).lean();
+
+    if (!submission) {
+      return res.status(404).json({
+        success: false,
+        message: 'Completed submission not found.',
+      });
+    }
+
+    // Verify the student's identity.
+    const normalizeIdentity = (value) =>
+      String(value || '')
+        .trim()
+        .replace(/\s+/g, ' ')
+        .toLowerCase();
+
+    const identityMatches =
+      normalizeIdentity(submission.studentName) ===
+        normalizeIdentity(studentName) &&
+      normalizeIdentity(submission.studentSurname) ===
+        normalizeIdentity(studentSurname);
+
+    if (!identityMatches) {
+      return res.status(404).json({
+        success: false,
+        message: 'Completed submission not found.',
+      });
+    }
+
+    const showAnswers = quiz.showAnswersAfterSubmission !== false;
+
+    const savedAnswers = new Map(
+      (submission.answers || []).map((answer) => [
+        String(answer.questionId),
+        answer,
+      ])
+    );
+
+    const review = showAnswers
+      ? quiz.questions.map((question) => {
+          const savedAnswer = savedAnswers.get(String(question._id));
+
+          return {
+            questionId: question._id,
+            question: question.question,
+            imageUrl: question.imageUrl || null,
+            selectedAnswer: savedAnswer?.selectedAnswer || null,
+            correctAnswer: question.correctAnswer,
+            isCorrect: Boolean(savedAnswer?.isCorrect),
+            explanation: question.explanation || '',
+          };
+        })
+      : [];
+
+    const result = {
+      success: true,
+      message: 'Quiz submission recovered successfully!',
+      score: submission.score,
+      totalQuestions: submission.totalQuestions || quiz.questions.length,
+      timeTaken: submission.timeTaken || 0,
+      tabSwitchCount: submission.tabSwitchCount || 0,
+      showAnswersAfterSubmission: showAnswers,
+      passMark: quiz.passMark ?? 50,
+      review,
+    };
+
+    res.set('Cache-Control', 'no-store');
+
+    return res.json({
+      success: true,
+      data: {
+        result,
+
+        studentInfo: {
+          name: submission.studentName,
+          surname: submission.studentSurname,
+          className: submission.studentClass || '',
+        },
+
+        quiz: {
+          title: quiz.title,
+          passMark: quiz.passMark ?? 50,
+          showAnswersAfterSubmission: showAnswers,
+          questions: quiz.questions.map((question) => ({
+            _id: question._id,
+            options: question.options,
+          })),
+        },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+});
+
 /* ------------------------------------------------------------------ */
 /* 4. Teacher / admin endpoints                                        */
 /* ------------------------------------------------------------------ */
