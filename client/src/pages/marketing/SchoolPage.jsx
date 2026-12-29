@@ -8,6 +8,8 @@ import {
   CheckCircle2,
   Trophy,
   WifiOff,
+  Users,
+  ClipboardCheck,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import MarketingLayout from "./MarketingLayout";
@@ -15,76 +17,103 @@ import UnsplashCredit from "../../components/UnsplashCredit";
 
 const schoolFeatures = [
   {
-    icon: BrainCircuit,
-    title: "Instant AI Quiz Generation",
+    icon: Users,
+    title: "School and Teacher Management",
     description:
-      "Teachers can paste lesson notes or upload documents, and our AI instantly generates perfectly formatted, multiple-choice questions with explanations.",
+      "Give school administrators tools to manage teacher access, invite teachers, and oversee their school's digital learning activities.",
+    image: "photo-1509062522246-3755977927d7",
+    imageAlt: "Teacher guiding students in a classroom",
+  },
+  {
+    icon: ClipboardCheck,
+    title: "Online Computer-Based Testing",
+    description:
+      "Create and conduct online CBT examinations with access codes, time limits, pass marks, and configurable assessment settings.",
+    image: "photo-1516321318423-f06f85e504b3",
+    imageAlt: "Student taking an online assessment",
+  },
+  {
+    icon: BrainCircuit,
+    title: "AI-Assisted Test Generation",
+    description:
+      "Generate multiple-choice questions from lesson materials with AI, then review and edit the questions before using them.",
     image: "photo-1434030216411-0b793f4b4173",
-    imageAlt: "Teacher preparing handwritten lesson notes",
+    imageAlt: "Lesson notes being prepared",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Assessment and Anti-Cheat Controls",
+    description:
+      "Configure assessment rules, monitor tab switching, disable right-click during tests, and apply automatic submission when configured limits are exceeded.",
+    image: "photo-1509062522246-3755977927d7",
+    imageAlt: "Teacher supervising a classroom assessment",
+  },
+  {
+    icon: WifiOff,
+    title: "Offline CBT",
+    description:
+      "Support students taking CBT tests offline, helping assessments remain accessible when internet connectivity is unavailable.",
+    image: "photo-1503676260728-1c00da094a0b",
+    imageAlt: "Student studying at a desk",
+  },
+  {
+    icon: KeyRound,
+    title: "Student Assessment Access",
+    description:
+      "Share assessment access codes with students so they can join their assigned tests without going through a complicated process.",
+    image: "photo-1427504494785-3a9ca7044f45",
+    imageAlt: "Students learning together",
   },
   {
     icon: Trophy,
-    title: "Live Game Show Mode",
+    title: "Kahoot and Live Quiz Games",
     description:
-      "Transform standard tests into engaging, real-time competitive quizzes. Features live scoreboards, team modes, and exciting 'steal' mechanics.",
+      "Host interactive classroom quizzes with individual student access codes, live participation, and teacher-controlled sessions.",
     image: "photo-1517486808906-6ca8b3f04846",
     imageAlt: "Students collaborating in a classroom",
   },
   {
-    icon: ShieldCheck,
-    title: "Secure & Anti-Cheat Testing",
+    icon: Users,
+    title: "Game Show Mode",
     description:
-      "Ensure assessment integrity with built-in tab-switch detection, right-click disabling, and automatic submission if limits are exceeded.",
-    image: "photo-1509062522246-3755977927d7",
-    imageAlt: "Teacher guiding students during a classroom lesson",
-  },
-  {
-    icon: WifiOff,
-    title: "Offline-Resilient Assessments",
-    description:
-      "No internet? No problem. Students can continue taking quizzes offline, and their answers will automatically sync and submit the moment they reconnect.",
-    image: "photo-1503676260728-1c00da094a0b",
-    imageAlt: "Student studying independently at a desk",
+      "Turn classroom revision into team-based competitions with live scores, team play, and question-stealing rounds.",
+    image: "photo-1529390079861-591de354faf5",
+    imageAlt: "Students working together",
   },
   {
     icon: BarChart3,
-    title: "Deep Performance Insights",
+    title: "Results and Performance Reports",
     description:
-      "Instantly grade tests and view detailed breakdowns of student performance, time taken per question, and class-wide misconceptions.",
-    image: "photo-1529390079861-591de354faf5",
-    imageAlt: "Students reviewing classwork together",
-  },
-  {
-    icon: KeyRound,
-    title: "Frictionless Student Access",
-    description:
-      "No complex logins. Teachers generate unique, one-time access codes, and students can jump straight into their assigned tests in seconds.",
-    image: "photo-1427504494785-3a9ca7044f45",
-    imageAlt: "Students learning together around a table",
+      "Review student submissions, inspect question-level responses, understand class-wide misconceptions, and export assessment results.",
+    image: "photo-1523050854058-8df90110c9f1",
+    imageAlt: "Students reviewing academic work",
   },
 ];
 
 const howItWorks = [
   {
     step: "01",
-    title: "Register your institution",
-    description: "Set up your school's profile, add your teachers, and customize your admin dashboard in minutes.",
+    title: "Register your school",
+    description:
+      "Create your school's account and access the school administration dashboard.",
     image: "photo-1509062522246-3755977927d7",
     imageAlt: "Teacher welcoming students into a classroom",
   },
   {
     step: "02",
-    title: "Generate & assign quizzes",
-    description: "Use our AI to instantly create a standard test or a Live Game Show, then share simple access codes with your students.",
+    title: "Invite teachers and prepare assessments",
+    description:
+      "Give teachers access to the platform. They can generate tests with AI, create questions manually, or prepare interactive classroom games.",
     image: "photo-1434030216411-0b793f4b4173",
-    imageAlt: "Notes and study materials prepared for a lesson",
+    imageAlt: "Lesson notes and study materials",
   },
   {
     step: "03",
-    title: "Monitor & empower",
-    description: "Watch live results roll in, prevent cheating automatically, and use detailed reports to celebrate student growth.",
+    title: "Conduct CBT and review results",
+    description:
+      "Share assessment codes, conduct online or offline CBT, host classroom games, and review student performance.",
     image: "photo-1529390079861-591de354faf5",
-    imageAlt: "Students working together on a classroom assignment",
+    imageAlt: "Students working together on an assignment",
   },
 ];
 
