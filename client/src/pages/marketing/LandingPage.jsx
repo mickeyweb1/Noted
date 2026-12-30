@@ -165,6 +165,7 @@ export default function LandingPage() {
 
         <div className="relative z-10 mx-auto flex w-full max-w-[1600px] items-center px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
 
+
 <div className="max-w-3xl landing-enter">
   <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm">
     <Globe2 className="h-4 w-4" />
@@ -172,11 +173,18 @@ export default function LandingPage() {
   </div>
 
   <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-7xl">
-    AI Test & Quiz Generator for Schools
+    Learn smarter. Teach better. Assess with confidence.
   </h1>
 
   <p className="mt-6 max-w-2xl text-lg leading-8 text-white/85 sm:text-xl">
-    Create tests with AI. Share access codes. Let students take tests without accounts.
+    Noted AI is an AI-powered learning and assessment platform that
+    brings students, teachers, and schools together. Students can
+    transform class notes and learning materials into summaries,
+    explanations, quizzes, and audio lessons. Teachers can generate
+    tests with AI, share access codes, and let students take
+    assessments without creating accounts. Schools can manage teachers,
+    conduct online and offline CBT, and review student performance —
+    all in one connected platform.
   </p>
 
   <p className="mt-4 text-base font-medium text-white/75">
@@ -188,23 +196,25 @@ export default function LandingPage() {
       to="/signup"
       className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-slate-950 shadow-soft transition hover:bg-white/90"
     >
-      Create tests with AI
+      Start for free
       <ArrowRight className="h-4 w-4" />
     </Link>
 
     <Link
-      to="/teacher"
+      to="/about"
       className="inline-flex items-center justify-center rounded-full border border-white/40 bg-white/10 px-6 py-3.5 text-sm font-medium text-white backdrop-blur-sm transition hover:bg-white/20"
     >
-      Explore teacher tools
+      Explore our platform
     </Link>
   </div>
 
   <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-white/90">
     {[
-      "AI-generated questions",
-      "No student accounts required",
+      "AI-powered study tools",
+      "AI test and quiz generation",
+      "Student access without accounts",
       "Online and offline CBT",
+      "Interactive classroom games",
     ].map((item) => (
       <div key={item} className="flex items-center gap-2">
         <CheckCircle2 className="h-4 w-4 text-emerald-300" />
@@ -213,6 +223,7 @@ export default function LandingPage() {
     ))}
   </div>
 </div>
+
 
         </div>
 
