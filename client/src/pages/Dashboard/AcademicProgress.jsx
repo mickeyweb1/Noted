@@ -810,8 +810,12 @@ const filteredSubjects = subjectList.filter((subject) => {
           <section className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-bold text-foreground">Subjects ({currentTerm?.subjects?.length || 0})</h2>
-                <p className="text-xs text-muted-foreground">
+               <h2 className="text-lg font-bold text-foreground">
+  Subjects ({filteredSubjects.length}
+  {filteredSubjects.length !== subjectList.length
+    ? ` of ${subjectList.length}`
+    : ""})
+</h2>                <p className="text-xs text-muted-foreground">
                   View scores, simulate what-if requirements, generate booster quizzes, and review study materials.
                 </p>
               </div>
