@@ -135,16 +135,19 @@ export default function SchoolPage() {
         <div className="relative z-10 mx-auto flex w-full max-w-7xl items-center px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
           <div className="max-w-3xl landing-enter">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm">
-              <Building2 className="h-4 w-4" />
-              For Educational Institutions
-            </div>
-            <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-7xl">
-              A clearer way to assess, understand, and support learning.
-            </h1>
-            <p className="mt-6 max-w-2xl text-lg leading-8 text-white/85 sm:text-xl">
-              Bring AI-assisted quiz creation, interactive assessments, and student
-              performance insights into one school-friendly workflow.
-            </p>
+  <Building2 className="h-4 w-4" />
+  Noted AI for Schools
+</div>
+
+<h1 className="max-w-3xl text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-7xl">
+  A connected platform for school management, teaching, and digital assessments.
+</h1>
+
+<p className="mt-6 max-w-2xl text-lg leading-8 text-white/85 sm:text-xl">
+  Manage teacher access, create AI-assisted tests, conduct online and offline
+  CBT, host interactive classroom games, and review student assessment results
+  with Noted AI.
+</p>
             <div className="mt-8 flex flex-col gap-4 sm:flex-row">
               <Link
                 to="/signup/school-admin"
@@ -162,12 +165,17 @@ export default function SchoolPage() {
             </div>
 
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-white/90">
-              {["AI question generation", "Flexible access", "Assessment insights"].map((item) => (
-                <div key={item} className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-300" />
-                  {item}
-                </div>
-              ))}
+              {[
+  "School and teacher management",
+  "Online and offline CBT",
+  "AI test generation",
+  "Kahoot and Game Show",
+].map((item) => (
+  <div key={item} className="flex items-center gap-2">
+    <CheckCircle2 className="h-4 w-4 text-emerald-300" />
+    {item}
+  </div>
+))}
             </div>
           </div>
         </div>
@@ -186,11 +194,12 @@ export default function SchoolPage() {
         <div className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
           <div className="mb-12 text-center">
             <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand">
-              The Admin Journey
-            </p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              Run a secure, engaging assessment in 3 simple steps.
-            </h2>
+  School Administration
+</p>
+
+<h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+  Manage your school and support digital learning.
+</h2>
           </div>
 
           <div className="grid gap-8 md:grid-cols-3">
@@ -230,11 +239,12 @@ export default function SchoolPage() {
       <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
         <div className="mb-10 text-center">
           <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand">
-            Assessment Capabilities
-          </p>
-          <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            Everything you need to run modern, digital tests.
-          </h2>
+  School and Teacher Tools
+</p>
+
+<h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+  Everything your school needs for modern teaching and assessment.
+</h2>
         </div>
 
         <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -273,11 +283,12 @@ export default function SchoolPage() {
           <div className="grid gap-12 lg:grid-cols-2 lg:items-center">
             <div>
               <p className="text-sm font-semibold uppercase tracking-[0.2em] text-brand">
-                The National Impact
-              </p>
-              <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-                Elevate your school's contribution to the nation.
-              </h2>
+  The Noted AI School Experience
+</p>
+
+<h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+  Bring teaching, learning, and assessment into one platform.
+</h2>
               <p className="mt-5 text-lg leading-8 text-muted-foreground">
                 Schools need practical tools that fit the way teachers and students
                 already work. Noted brings quiz creation, assessments, and class

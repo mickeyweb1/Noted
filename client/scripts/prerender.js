@@ -14,8 +14,8 @@ const routes = [
   { path: "/", module: "/src/pages/marketing/LandingPage.jsx" },
   { path: "/about", module: "/src/pages/marketing/AboutPage.jsx" },
   { path: "/school", module: "/src/pages/marketing/SchoolPage.jsx" },
+  { path: "/teacher", module: "/src/pages/marketing/TeacherPage.jsx" },
   { path: "/student", module: "/src/pages/marketing/StudentPage.jsx" },
-  { path: "/personal", module: "/src/pages/marketing/PersonalPage.jsx" },
   { path: "/contact", module: "/src/pages/marketing/ContactPage.jsx" },
   { path: "/pricing", module: "/src/pages/PricingPage.jsx" },
 ];

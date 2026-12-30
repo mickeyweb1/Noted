@@ -405,94 +405,67 @@ export default function FocusTime() {
   // START / PAUSE TIMER
   // --------------------------------------------------
 
-  const handleRunToggle = async () => {
-    if (isStartingSession) return;
+const handleRunToggle = async () => {
+  if (isStartingSession) return;
 
-    // PAUSE
-    if (isRunning) {
-      setIsRunning(false);
+  // PAUSE — preserve the timer and existing backend session.
+  if (isRunning) {
+    setIsRunning(false);
+    notify("Focus timer paused. Your remaining time is saved.");
+    return;
+  }
 
-      if (activeMode === "focus" && sessionIdRef.current) {
-        setIsStartingSession(true);
+  // RESUME or START
+  const secondsToStart =
+    timeLeft > 0 ? timeLeft : getTimeForMode(activeMode);
 
-        try {
-          // Cancel the server session as well as pausing the frontend.
-          await cancelActiveFocusSession();
+  // Only create a backend session when one does not already exist.
+  if (activeMode === "focus" && !sessionIdRef.current) {
+    const durationMinutes = Math.max(
+      1,
+      Math.ceil(secondsToStart / 60)
+    );
 
-          // The backend accepts whole minutes.
-          // Round remaining time up before the next start.
-          setTimeLeft((currentTime) => {
-            return Math.max(
-              60,
-              Math.ceil(Math.max(currentTime, 1) / 60) * 60
-            );
-          });
+    setIsStartingSession(true);
 
-          notify("Focus timer paused.");
-        } finally {
-          setIsStartingSession(false);
-        }
-      } else {
-        notify("Timer paused.");
-      }
-
-      return;
-    }
-
-    // START OR RESUME
-    const secondsToStart =
-      timeLeft > 0 ? timeLeft : getTimeForMode(activeMode);
-
-    // Focus sessions must be registered with the backend.
-    if (activeMode === "focus") {
-      const durationMinutes = Math.max(
-        1,
-        Math.ceil(secondsToStart / 60)
+    try {
+      const response = await api.post(
+        "/ai/focus-session/start",
+        { durationMinutes }
       );
 
-      setIsStartingSession(true);
+      const newSessionId = response.data?.data?.sessionId;
 
-      try {
-        const response = await api.post(
-          "/ai/focus-session/start",
-          {
-            durationMinutes,
-          }
+      if (!newSessionId) {
+        throw new Error(
+          "The server did not return a focus session ID."
         );
-
-        const newSessionId = response.data?.data?.sessionId;
-
-        if (!newSessionId) {
-          throw new Error(
-            "The server did not return a focus session ID."
-          );
-        }
-
-        sessionIdRef.current = newSessionId;
-        setHasActiveSession(true);
-
-        // Keep the displayed timer aligned with the server duration.
-        setTimeLeft(durationMinutes * 60);
-      } catch (error) {
-        console.error("Could not start focus session:", error);
-
-        notify(
-          error.response?.data?.message ||
-            error.message ||
-            "Could not start the focus session."
-        );
-
-        return;
-      } finally {
-        setIsStartingSession(false);
       }
-    } else if (secondsToStart !== timeLeft) {
-      setTimeLeft(secondsToStart);
-    }
 
-    setIsRunning(true);
-    setStatusMessage("");
-  };
+      sessionIdRef.current = newSessionId;
+      setHasActiveSession(true);
+
+      setTimeLeft(durationMinutes * 60);
+    } catch (error) {
+      console.error("Could not start focus session:", error);
+
+      notify(
+        error.response?.data?.message ||
+          error.message ||
+          "Could not start the focus session."
+      );
+
+      return;
+    } finally {
+      setIsStartingSession(false);
+    }
+  } else if (secondsToStart !== timeLeft) {
+    setTimeLeft(secondsToStart);
+  }
+
+  setIsRunning(true);
+  setStatusMessage("");
+};
 
   // --------------------------------------------------
   // CHANGE MODE

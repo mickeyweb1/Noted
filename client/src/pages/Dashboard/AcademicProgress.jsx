@@ -25,6 +25,7 @@ import {
   Upload,
   X,
   Zap,
+  Search,
 } from "lucide-react";
 import api from "../../utils/api";
 
@@ -55,6 +56,8 @@ export default function AcademicProgress() {
   const [terms, setTerms] = useState([]);
   const [cumulative, setCumulative] = useState(null);
   const [selectedTermId, setSelectedTermId] = useState(null);
+  const [subjectSearch, setSubjectSearch] = useState("");
+const [subjectFilter, setSubjectFilter] = useState("all");
   const [gradeDisplayMode, setGradeDisplayMode] = useState("percentage"); // 'percentage' | 'gpa' | 'letter'
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -142,6 +145,49 @@ export default function AcademicProgress() {
   }, [loadTerms]);
 
   const currentTerm = terms.find((t) => t._id === selectedTermId) || terms[0] || null;
+
+  const subjectList = Array.isArray(currentTerm?.subjects)
+  ? currentTerm.subjects
+  : [];
+
+const filteredSubjects = subjectList.filter((subject) => {
+  const search = subjectSearch.trim().toLowerCase();
+
+  const matchesSearch =
+    !search ||
+    subject.name?.toLowerCase().includes(search) ||
+    subject.code?.toLowerCase().includes(search);
+
+  let matchesFilter = true;
+
+  switch (subjectFilter) {
+    case "on_track":
+      matchesFilter = subject.status === "on_track";
+      break;
+
+    case "below_target":
+      matchesFilter = subject.status === "below_target";
+      break;
+
+    case "no_target":
+      matchesFilter =
+        subject.targetScore === null ||
+        subject.targetScore === undefined ||
+        subject.targetScore === "";
+      break;
+
+    case "no_marks":
+      matchesFilter =
+        subject.currentAverage === null ||
+        subject.currentAverage === undefined;
+      break;
+
+    default:
+      matchesFilter = true;
+  }
+
+  return matchesSearch && matchesFilter;
+});
 
   const toggleSubject = (subjectId) => {
     setExpandedSubjects((prev) => ({ ...prev, [subjectId]: !prev[subjectId] }));
@@ -729,6 +775,38 @@ export default function AcademicProgress() {
           )}
 
           {/* SUBJECTS LIST */}
+          {subjectList.length > 0 && (
+  <div className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-center">
+
+    {/* SUBJECT SEARCH */}
+    <div className="relative flex-1">
+      <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
+      <input
+        type="search"
+        value={subjectSearch}
+        onChange={(e) => setSubjectSearch(e.target.value)}
+        placeholder="Search subjects or subject codes..."
+        className="w-full rounded-xl border border-border bg-background py-2.5 pl-10 pr-4 text-sm text-foreground outline-none transition-colors focus:border-brand"
+      />
+    </div>
+
+    {/* SUBJECT FILTER */}
+    <select
+      value={subjectFilter}
+      onChange={(e) => setSubjectFilter(e.target.value)}
+      className="rounded-xl border border-border bg-background px-3 py-2.5 text-sm text-foreground outline-none focus:border-brand sm:w-48"
+      aria-label="Filter subjects"
+    >
+      <option value="all">All Subjects</option>
+      <option value="on_track">On Track</option>
+      <option value="below_target">Below Target</option>
+      <option value="no_target">No Target Set</option>
+      <option value="no_marks">No Marks Yet</option>
+    </select>
+
+  </div>
+)}
           <section className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
@@ -746,20 +824,47 @@ export default function AcademicProgress() {
               </button>
             </div>
 
-            {currentTerm?.subjects?.length === 0 ? (
-              <div className={`${card} p-8 text-center`}>
-                <p className="text-sm text-muted-foreground">No subjects added to this term yet.</p>
-                <button
-                  type="button"
-                  onClick={openNewSubjectModal}
-                  className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
-                >
-                  <Plus className="h-3.5 w-3.5" /> Add your first subject
-                </button>
-              </div>
-            ) : (
-              currentTerm?.subjects?.map((subject) => {
-                const isExpanded = expandedSubjects[subject._id] ?? true;
+{subjectList.length === 0 ? (
+  <div className={`${card} p-8 text-center`}>
+    <p className="text-sm text-muted-foreground">
+      No subjects added to this term yet.
+    </p>
+
+    <button
+      type="button"
+      onClick={openNewSubjectModal}
+      className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-brand hover:underline"
+    >
+      <Plus className="h-3.5 w-3.5" />
+      Add your first subject
+    </button>
+  </div>
+) : filteredSubjects.length === 0 ? (
+  <div className={`${card} p-8 text-center`}>
+    <Search className="mx-auto h-8 w-8 text-muted-foreground" />
+
+    <p className="mt-3 font-semibold text-foreground">
+      No matching subjects
+    </p>
+
+    <p className="mt-1 text-sm text-muted-foreground">
+      Try another search or change your filter.
+    </p>
+
+    <button
+      type="button"
+      onClick={() => {
+        setSubjectSearch("");
+        setSubjectFilter("all");
+      }}
+      className="mt-3 text-sm font-semibold text-brand hover:underline"
+    >
+      Clear filters
+    </button>
+  </div>
+) : (
+  filteredSubjects.map((subject) => {
+                const isExpanded = expandedSubjects[subject._id] ?? false;
                 const target = subject.targetScore;
                 const avg = subject.currentAverage;
                 const isBelowTarget = subject.status === "below_target";

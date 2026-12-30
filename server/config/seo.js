@@ -3,13 +3,13 @@ export function getSiteUrl() {
 }
 
 export const PUBLIC_SEO_PAGES = [
-  { path: '/', priority: '1.0' },
-  { path: '/student', priority: '0.9' },
-  { path: '/school', priority: '0.9' },
-  { path: '/personal', priority: '0.8' },
-  { path: '/pricing', priority: '0.8' },
-  { path: '/about', priority: '0.6' },
-  { path: '/contact', priority: '0.5' },
+  { path: "/", priority: "1.0" },
+  { path: "/school", priority: "0.9" },
+  { path: "/teacher", priority: "0.9" },
+  { path: "/student", priority: "0.9" },
+  { path: "/pricing", priority: "0.8" },
+  { path: "/about", priority: "0.6" },
+  { path: "/contact", priority: "0.5" },
 ];
 
 export function getAdditionalPublicPaths(rawPaths = process.env.SEO_PUBLIC_PATHS) {

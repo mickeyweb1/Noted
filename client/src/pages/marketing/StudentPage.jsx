@@ -7,6 +7,7 @@ import {
   Target,
   Users,
   Zap,
+  MessageCircle,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import MarketingLayout from "./MarketingLayout";
@@ -75,6 +76,14 @@ const studentFeatures = [
     image: "photo-1491841550275-ad7854e35ca6",
     imageAlt: "Books and stationery arranged for a study session",
   },
+  {
+  icon: MessageCircle,
+  title: "AI Tutor and Chat Quizzes",
+  description:
+    "Ask Noted AI Tutor questions about difficult topics and turn AI explanations into quick practice quizzes to check your understanding.",
+  image: "photo-1523580494863-6f3031224c94",
+  imageAlt: "Students discussing a learning topic",
+},
   {
     icon: GraduationCap,
     title: "Keep learning resources together",

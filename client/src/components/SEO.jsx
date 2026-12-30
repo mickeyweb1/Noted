@@ -4,43 +4,92 @@ import { useWebVitals } from "../hooks/useWebVitals";
 
 export const SITE_URL = (import.meta.env.VITE_SITE_URL || "https://www.usenotedai.com").replace(/\/+$/, "");
 export const GOOGLE_SITE_VERIFICATION = import.meta.env.VITE_GOOGLE_SITE_VERIFICATION || "";
-const DEFAULT_TITLE = "Noted | AI-Powered Study Tools for Students";
-const DEFAULT_DESCRIPTION = "Turn class notes into clear summaries, quizzes, flashcards, and audio lessons with Noted's AI-powered learning platform.";
-const DEFAULT_METADATA = { title: DEFAULT_TITLE, description: DEFAULT_DESCRIPTION, robots: "noindex,nofollow" };
+const DEFAULT_TITLE =
+  "Noted AI | AI Learning Platform for Students & Schools";
+
+const DEFAULT_DESCRIPTION =
+  "Noted AI helps students learn with AI-powered summaries, quizzes, tutoring, and audio lessons. Teachers can generate tests, conduct CBT, and engage classrooms with interactive learning tools.";
+
+const DEFAULT_METADATA = {
+  title: DEFAULT_TITLE,
+  description: DEFAULT_DESCRIPTION,
+  robots: "noindex,nofollow",
+};
+
+const SOFTWARE_APPLICATION_SCHEMA = {
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "@id": `${SITE_URL}/#software`,
+  name: "Noted AI",
+  alternateName: "Noted",
+  applicationCategory: "EducationalApplication",
+  operatingSystem: "Web",
+  url: SITE_URL,
+  description:
+    "Noted AI is an AI-powered learning platform for students, teachers, and schools. It provides AI study tools, test generation, CBT, and interactive classroom activities.",
+  featureList: [
+    "AI-powered study summaries",
+    "AI tutoring and quizzes",
+    "Audio-based learning",
+    "AI-assisted test generation for teachers",
+    "Online CBT and Offline CBT",
+    "Kahoot classroom quizzes",
+    "Interactive Quiz Game Show",
+    "School and teacher tools",
+  ],
+  publisher: {
+    "@id": `${SITE_URL}/#organization`,
+  },
+};
+
 export const PUBLIC_PAGES = {
   "/": {
-    title: "Noted | AI Study Tools for Smarter Learning",
-    description: "Turn class notes into clear summaries, quizzes, flashcards, and audio lessons with Noted's AI-powered learning platform.",
+    title: "Noted AI | AI Learning Platform for Students & Schools",
+    description:
+      "Turn learning materials into AI-powered summaries, quizzes, tutoring, and audio lessons. Noted AI also helps teachers create tests and schools conduct CBT.",
     robots: "index,follow",
+    structuredData: SOFTWARE_APPLICATION_SCHEMA,
   },
+
   "/about": {
-    title: "About Noted | AI-Powered Learning Platform",
-    description: "Meet Noted, a learning platform built to help students study with clearer notes, interactive practice, and focused learning tools.",
+    title: "About Noted AI | Our Learning Platform",
+    description:
+      "Discover Noted AI, an AI-powered learning platform designed to support students, teachers, and schools with smarter learning and digital assessments.",
     robots: "index,follow",
   },
+
   "/school": {
-    title: "AI Quiz and Learning Tools for Schools | Noted",
-    description: "Help teachers create classroom quizzes and give schools practical tools for assessments, student learning, and progress insights.",
+    title: "School Management & CBT Software for Schools | Noted AI",
+    description:
+      "Manage school and teacher workflows, prepare AI-assisted assessments, conduct online and Offline CBT, and review student performance with Noted AI.",
     robots: "index,follow",
   },
+
+  "/teacher": {
+    title: "AI Test Generator & CBT Tools for Teachers | Noted AI",
+    description:
+      "Help teachers generate questions with AI, create assessments, conduct online and Offline CBT, host Kahoot and Game Show activities, and review student results.",
+    robots: "index,follow",
+  },
+
   "/student": {
-    title: "Study Smarter with AI Study Tools for Students | Noted",
-    description: "Turn your class notes into summaries, quizzes, audio lessons, and revision practice with Noted's AI study tools for students.",
+    title: "AI Study Tools for Students | Noted AI",
+    description:
+      "Study with AI-powered summaries, tutoring, quizzes, and audio lessons. Turn your class notes and learning materials into useful revision resources with Noted AI.",
     robots: "index,follow",
   },
-  "/personal": {
-    title: "Personal AI Study Planner and Note Tools | Noted",
-    description: "Organize your notes, build revision routines, and practice with AI-generated summaries, flashcards, and quizzes.",
-    robots: "index,follow",
-  },
+
   "/pricing": {
-    title: "Noted Plans and Pricing | Study and School Tools",
-    description: "Compare Noted plans for teachers, schools, and independent learners. Choose the study and assessment tools that fit your needs.",
+    title: "Noted AI Pricing | Plans for Students, Teachers & Schools",
+    description:
+      "Explore Noted AI plans for independent learners, teachers, and schools. Find the learning and assessment tools that fit your needs.",
     robots: "index,follow",
   },
+
   "/contact": {
-    title: "Contact Noted | Learning Platform Support",
-    description: "Contact the Noted team about school partnerships, student learning tools, account questions, or product support.",
+    title: "Contact Noted AI | School & Product Support",
+    description:
+      "Contact Noted AI about school partnerships, teacher tools, student learning, product questions, and support.",
     robots: "index,follow",
   },
 };
@@ -49,15 +98,25 @@ const SEOContext = createContext(null);
 const ORGANIZATION_SCHEMA = {
   "@context": "https://schema.org",
   "@type": "Organization",
-  name: "Noted",
+  "@id": `${SITE_URL}/#organization`,
+  name: "Noted AI",
+  alternateName: "Noted",
   url: SITE_URL,
   logo: `${SITE_URL}/favicon.svg`,
+  description:
+    "An AI-powered learning platform providing study tools for students and digital assessment tools for teachers and schools.",
 };
+
 const WEBSITE_SCHEMA = {
   "@context": "https://schema.org",
   "@type": "WebSite",
-  name: "Noted",
+  "@id": `${SITE_URL}/#website`,
+  name: "Noted AI",
+  alternateName: "Noted",
   url: SITE_URL,
+  publisher: {
+    "@id": `${SITE_URL}/#organization`,
+  },
 };
 
 const setMeta = (selector, attribute, key, content) => {

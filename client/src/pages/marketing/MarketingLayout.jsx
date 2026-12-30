@@ -7,8 +7,8 @@ const navItems = [
   { to: "/", label: "Home" },
   { to: "/about", label: "About" },
   { to: "/school", label: "For School" },
+  { to: "/teacher", label: "For Teacher" },
   { to: "/student", label: "For Student" },
-  { to: "/personal", label: "For Personal" },
   { to: "/pricing", label: "Pricing" },
   { to: "/contact", label: "Contact" },
 ];

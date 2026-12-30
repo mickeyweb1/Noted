@@ -16,61 +16,83 @@ import {
   BookOpen,
   Zap,
   KeyRound,
+  ClipboardCheck,
+  Trophy,
 } from "lucide-react";
 import MarketingLayout from "./MarketingLayout";
 
 const features = [
   {
     icon: BrainCircuit,
-    title: "AI study notes",
-    description: "Turn messy class recordings, slides, and summaries into crisp, easy-to-understand learning material in minutes.",
+    title: "AI Study Companion",
+    description:
+      "Turn notes and learning materials into summaries, explanations, quizzes, and revision resources.",
     image: "photo-1434030216411-0b793f4b4173",
-    imageAlt: "Student's notes and books arranged on a desk",
-  },
-  {
-    icon: Clock3,
-    title: "Focus-first workflows",
-    description: "Build smart study blocks, reminders, and revision plans that match your real academic rhythm and reduce burnout.",
-    image: "photo-1503676260728-1c00da094a0b",
-    imageAlt: "Student concentrating on schoolwork at a desk",
+    imageAlt: "Study notes and books arranged on a desk",
   },
   {
     icon: Library,
-    title: "Organized library",
-    description: "Keep lessons, notes, flashcards, and readings in one clean, searchable workspace accessible from any device.",
+    title: "Smart Study Materials",
+    description:
+      "Organize your learning resources and create materials that make difficult topics easier to understand.",
     image: "photo-1521587760476-6c12a4b040da",
-    imageAlt: "Shelves of books in a library",
+    imageAlt: "Bookshelves in a library",
+  },
+  {
+    icon: Headphones,
+    title: "Audio and Visual Learning",
+    description:
+      "Explore different ways to learn with audio lessons, podcasts, and visual learning experiences.",
+    image: "photo-1516321318423-f06f85e504b3",
+    imageAlt: "Student listening to a lesson",
+  },
+  {
+    icon: ClipboardCheck,
+    title: "Online CBT",
+    description:
+      "Prepare and take computer-based tests with access codes, time limits, and assessment controls.",
+    image: "photo-1516321318423-f06f85e504b3",
+    imageAlt: "Student taking an online test",
+  },
+  {
+    icon: Trophy,
+    title: "Interactive Classroom Games",
+    description:
+      "Make revision more engaging with Kahoot and team-based Game Show activities.",
+    image: "photo-1517486808906-6ca8b3f04846",
+    imageAlt: "Students participating in a classroom activity",
   },
   {
     icon: Users,
-    title: "Student progress tracking",
-    description: "Empower students with clear insights into their study habits, revision patterns, and daily activity to boost confidence.",
-    image: "photo-1529390079861-591de354faf5",
-    imageAlt: "Students studying and reviewing classwork together",
+    title: "School and Teacher Tools",
+    description:
+      "Support school administration, teacher access, digital assessments, and student results.",
+    image: "photo-1509062522246-3755977927d7",
+    imageAlt: "Teacher supporting students in a classroom",
   },
 ];
 
 const audienceCards = [
   {
-    title: "For schools",
-    text: "Track student performance and support learning with data-backed insights for classes and administrative teams.",
+    title: "For Schools",
+    text: "Manage teacher access, conduct online and offline CBT, and support digital assessments across your institution.",
     link: "/school",
     image: "photo-1509062522246-3755977927d7",
     imageAlt: "Teacher supporting students in a classroom",
   },
   {
-    title: "For students",
-    text: "Master any subject with AI-generated summaries, audio podcasts, and interactive quizzes tailored to your unique learning style.",
-    link: "/student",
-    image: "photo-1523240795612-9a054b0db644",
-    imageAlt: "University students studying together in a library",
+    title: "For Teachers",
+    text: "Generate tests with AI, create assessments, host Kahoot and Game Show sessions, and review student results.",
+    link: "/teacher",
+    image: "photo-1434030216411-0b793f4b4173",
+    imageAlt: "Teacher preparing lesson materials",
   },
   {
-    title: "For personal use",
-    text: "Turn your own notes into personalized revision questions, summaries, and study routines that actually stick.",
-    link: "/personal",
-    image: "photo-1434030216411-0b793f4b4173",
-    imageAlt: "Student writing study notes beside an open book",
+    title: "For Students",
+    text: "Turn notes into summaries, audio lessons, quizzes, and other learning resources. Study through your school or independently.",
+    link: "/student",
+    image: "photo-1523240795612-9a054b0db644",
+    imageAlt: "Students studying together",
   },
 ];
 
@@ -144,19 +166,19 @@ export default function LandingPage() {
         <div className="relative z-10 mx-auto flex w-full max-w-[1600px] items-center px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
           <div className="max-w-3xl landing-enter">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm">
-              <Globe2 className="h-4 w-4" />
-              Official Nation Builder Project
-            </div>
+  <Globe2 className="h-4 w-4" />
+  Noted AI · One Note. Many Ways to Learn.
+</div>
 
-            <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-7xl">
-              Transforming how our nation learns, one note at a time.
-            </h1>
+<h1 className="max-w-3xl text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-7xl">
+  One platform. More ways to learn, teach, and assess.
+</h1>
 
-            <p className="mt-6 max-w-2xl text-lg leading-8 text-white/85 sm:text-xl">
-              Noted empowers students, schools, and families to turn complex
-              textbooks into engaging, accessible learning experiences.
-              Building the nation's brightest minds starts here.
-            </p>
+<p className="mt-6 max-w-2xl text-lg leading-8 text-white/85 sm:text-xl">
+  Noted AI helps students understand their lessons, teachers prepare
+  assessments, and schools support digital learning. Turn learning
+  materials into summaries, quizzes, audio lessons, and more.
+</p>
 
             <div className="mt-8 flex flex-col gap-4 sm:flex-row">
               <Link
@@ -176,17 +198,17 @@ export default function LandingPage() {
             </div>
 
             <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-white/90">
-              {[
-                "AI summaries",
-                "audio learning",
-                "focus plans",
-                "progress tracking",
-              ].map((item) => (
-                <div key={item} className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald-300" />
-                  {item}
-                </div>
-              ))}
+             {[
+  "AI study tools",
+  "Teacher assessment tools",
+  "Online and offline CBT",
+  "Interactive learning games",
+].map((item) => (
+  <div key={item} className="flex items-center gap-2">
+    <CheckCircle2 className="h-4 w-4 text-emerald-300" />
+    {item}
+  </div>
+))}
             </div>
           </div>
         </div>

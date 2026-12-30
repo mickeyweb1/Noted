@@ -16,7 +16,7 @@ const LandingPage = lazy(() => import("./pages/marketing/LandingPage"));
 const AboutPage = lazy(() => import("./pages/marketing/AboutPage"));
 const SchoolPage = lazy(() => import("./pages/marketing/SchoolPage"));
 const StudentPage = lazy(() => import("./pages/marketing/StudentPage"));
-const PersonalPage = lazy(() => import("./pages/marketing/PersonalPage"));
+const TeacherPage = lazy(() => import("./pages/marketing/TeacherPage"));
 const ContactPage = lazy(() => import("./pages/marketing/ContactPage"))
 import StudentGamePlay from "./pages/StudentGamePlay";;
 const GameShowLobby = lazy(() => import("./pages/GameShowLobby"));
@@ -91,11 +91,12 @@ function App() {
         <Routes>
       {/* ================= PUBLIC MARKETING ROUTES ================= */}
       <Route path="/" element={<LandingPage />} />
-      <Route path="/about" element={<AboutPage />} />
-      <Route path="/school" element={<SchoolPage />} />
       <Route path="/game-show-lobby" element={<GameShowLobby />} />
-      <Route path="/student" element={<StudentPage />} />
-      <Route path="/personal" element={<PersonalPage />} />
+<Route path="/about" element={<AboutPage />} />
+<Route path="/school" element={<SchoolPage />} />
+<Route path="/teacher" element={<TeacherPage />} />
+<Route path="/student" element={<StudentPage />} />
+<Route path="/personal" element={<Navigate to="/student" replace />} />
       <Route path="/contact" element={<ContactPage />} />
       <Route path="/take-quiz" element={<TakeQuiz />} />
       <Route path="/game-join" element={<StudentGameJoin />} />

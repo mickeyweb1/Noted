@@ -172,7 +172,7 @@ export default function AboutPage() {
           <div className="landing-enter max-w-3xl">
             <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm">
               <Globe2 className="h-4 w-4" aria-hidden="true" />
-              A Nation Builder Initiative
+              Noted AI · One Note. Many Ways to Learn.
             </div>
 
             <p className="mb-3 text-sm font-semibold uppercase tracking-[0.2em] text-white/75">

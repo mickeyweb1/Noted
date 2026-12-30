@@ -1,4 +1,30 @@
+# General search engine crawlers
 User-agent: *
+Allow: /
+
+Disallow: /api/
+Disallow: /admin/
+Disallow: /dashboard
+Disallow: /settings
+Disallow: /checkout
+Disallow: /login
+Disallow: /signup
+Disallow: /support
+
+# ChatGPT Search
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /admin/
+Disallow: /dashboard
+Disallow: /settings
+Disallow: /checkout
+Disallow: /login
+Disallow: /signup
+Disallow: /support
+
+# Perplexity Search
+User-agent: PerplexityBot
 Allow: /
 Disallow: /api/
 Disallow: /admin/
