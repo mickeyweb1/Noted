@@ -80,9 +80,37 @@ export default function AdminDashboard() {
     { title: "Pending Invites", value: data?.stats?.inactiveTeachers || 0, change: "Needs attention", trend: "down", icon: UserX, color: "text-destructive", bg: "bg-destructive/10" },
   ];
 
-  if (user?.role === "super_admin" && !data?.stats?.isTeacher) {
-    stats.push({ title: "Total Admins", value: data?.stats?.totalAdmins || 0, change: "Platform admins", trend: "up", icon: Shield, color: "text-purple-600 dark:text-purple-400", bg: "bg-purple-500/10" });
-  }
+if (user?.role === "super_admin" && !data?.stats?.isTeacher) {
+  stats.push(
+    {
+      title: "Total Admins",
+      value: data?.stats?.totalAdmins || 0,
+      change: "Platform admins",
+      trend: "up",
+      icon: Shield,
+      color: "text-purple-600 dark:text-purple-400",
+      bg: "bg-purple-500/10"
+    },
+    {
+      title: "Total Students",
+      value: data?.stats?.totalStudents || 0,
+      change: "All student accounts",
+      trend: "up",
+      icon: GraduationCap,
+      color: "text-green-600 dark:text-green-400",
+      bg: "bg-green-500/10"
+    },
+    {
+      title: "Total Users",
+      value: data?.stats?.totalUsers || 0,
+      change: "Everyone on Noted AI",
+      trend: "up",
+      icon: Users,
+      color: "text-blue-600 dark:text-blue-400",
+      bg: "bg-blue-500/10"
+    }
+  );
+}
  
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-3 py-5 sm:space-y-7 sm:px-5 sm:py-6 lg:space-y-8 lg:px-8">
