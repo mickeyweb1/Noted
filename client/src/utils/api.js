@@ -131,8 +131,8 @@ api.interceptors.response.use(
 
     if (shouldSwitch) {
       console.warn(
-        "[Noted Failover] Render unavailable. Switching to Railway."
-      );
+  "[Noted Failover] Primary backend unavailable. Switching to backup backend."
+);
 
       setActiveApiBaseURL(BACKUP_API_URL);
 
@@ -152,7 +152,7 @@ const canRetryOnBackup =
   isReadOnlyRequest(config) || isLoginRequest(config);
 
 if (canRetryOnBackup) {
-  console.warn("[Noted Failover] Retrying request on Railway.");
+  console.warn("[Noted Failover] Retrying request on backup backend.");
 
   return api.request({
     ...config,
