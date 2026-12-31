@@ -166,35 +166,36 @@ export default function LandingPage() {
         <div className="relative z-10 mx-auto flex w-full max-w-[1600px] items-center px-4 py-20 sm:px-6 lg:px-8 lg:py-28">
 
 
+
 <div className="max-w-3xl landing-enter">
-  <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-sm font-medium text-white backdrop-blur-sm">
-    <Globe2 className="h-4 w-4" />
-    Noted AI · One Note. Many Ways to Learn.
+  <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-violet-300/30 bg-violet-400/15 px-4 py-2 text-sm font-semibold text-violet-100 shadow-lg shadow-violet-950/20 backdrop-blur-md">
+    <Globe2 className="h-4 w-4 text-violet-300" />
+    AI Learning · Teaching · Assessment
   </div>
 
-  <h1 className="max-w-3xl text-4xl font-bold tracking-tight text-white sm:text-5xl lg:text-7xl">
-    Learn smarter. Teach better. Assess with confidence.
+  <h1 className="max-w-3xl text-4xl font-extrabold leading-[1.12] tracking-tight text-white sm:text-5xl lg:text-7xl">
+    Learn smarter.
+    <span className="block bg-gradient-to-r from-violet-300 via-fuchsia-200 to-cyan-200 bg-clip-text text-transparent">
+      Teach better.
+    </span>
+    Assess with confidence.
   </h1>
 
-  <p className="mt-6 max-w-2xl text-lg leading-8 text-white/85 sm:text-xl">
-    Noted AI is an AI-powered learning and assessment platform that
-    brings students, teachers, and schools together. Students can
-    transform class notes and learning materials into summaries,
-    explanations, quizzes, and audio lessons. Teachers can generate
-    tests with AI, share access codes, and let students take
-    assessments without creating accounts. Schools can manage teachers,
-    conduct online and offline CBT, and review student performance —
-    all in one connected platform.
+  <p className="mt-6 max-w-2xl text-lg leading-8 text-white/90 sm:text-xl">
+    Students turn notes into summaries, quizzes and audio lessons.
+    Teachers create AI-powered tests, while schools manage digital
+    assessments and student performance. Everything comes together
+    in one connected platform.
   </p>
 
-  <p className="mt-4 text-base font-medium text-white/75">
+  <p className="mt-3 text-sm font-semibold text-violet-200">
     One Note. Many Ways to Learn.
   </p>
 
   <div className="mt-8 flex flex-col gap-4 sm:flex-row">
     <Link
       to="/signup"
-      className="inline-flex items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-slate-950 shadow-soft transition hover:bg-white/90"
+      className="inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-500 px-7 py-3.5 text-sm font-bold text-white shadow-lg shadow-violet-950/40 transition hover:-translate-y-0.5 hover:brightness-110"
     >
       Start for free
       <ArrowRight className="h-4 w-4" />
@@ -202,27 +203,30 @@ export default function LandingPage() {
 
     <Link
       to="/about"
-      className="inline-flex items-center justify-center rounded-full border border-white/40 bg-white/10 px-6 py-3.5 text-sm font-medium text-white backdrop-blur-sm transition hover:bg-white/20"
+      className="inline-flex items-center justify-center rounded-full border border-white/30 bg-white/10 px-7 py-3.5 text-sm font-semibold text-white backdrop-blur-md transition hover:bg-white/20"
     >
-      Explore our platform
+      Explore Noted AI
     </Link>
   </div>
 
-  <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-white/90">
+  <div className="mt-8 flex flex-wrap gap-3 text-sm">
     {[
-      "AI-powered study tools",
-      "AI test and quiz generation",
-      "Student access without accounts",
-      "Online and offline CBT",
-      "Interactive classroom games",
+      "AI Study Tools",
+      "AI Test Generation",
+      "No Student Login",
+      "Online & Offline CBT",
     ].map((item) => (
-      <div key={item} className="flex items-center gap-2">
+      <span
+        key={item}
+        className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-2 text-white/95 backdrop-blur-md"
+      >
         <CheckCircle2 className="h-4 w-4 text-emerald-300" />
         {item}
-      </div>
+      </span>
     ))}
   </div>
 </div>
+
 
 
         </div>
