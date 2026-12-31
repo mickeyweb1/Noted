@@ -172,7 +172,14 @@ export default function GameShowBoard() {
   useEffect(() => {
     const quizId = quiz?.quizId; if (!quizId) return;
     const token = localStorage.getItem("userToken");
-    const socket = io(socketUrl, { withCredentials: true, auth: { token } });
+const socket = createFailoverSocket(
+  "",
+  {
+    withCredentials: true,
+    auth: { token },
+  },
+  { fallbackOnDisconnect: false }
+);
     socketRef.current = socket; hasStateRef.current = false; setConnection("connecting");
     socket.on("connect", () => { setConnection("connected"); socket.emit("join_game", { code, playerName: "Admin", role: "admin", quizId, token }); });
     socket.on("disconnect", () => setConnection("disconnected"));

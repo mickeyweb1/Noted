@@ -1,12 +1,9 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Trophy, User, CheckCircle2, XCircle, Clock, Wifi, WifiOff, Award, Medal, ListChecks, Zap, Info, Ban, Lock, Loader2 } from "lucide-react";
-import { io } from "socket.io-client";
+import { createFailoverSocket } from "../utils/socket";
 import api from "../utils/api";
 import MathRenderer from "../components/MathRenderer";
-
-const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
-const socketUrl = apiUrl.replace(/\/api$/, "");
 
 const MAX_NAME_LENGTH = 20;
 const RESERVED_NAMES = ["admin"];
@@ -179,7 +176,11 @@ export default function GameShowLobby() {
 
   useEffect(() => {
     if (!session) return;
-    const socket = io(socketUrl, { withCredentials: true });
+const socket = createFailoverSocket(
+  "",
+  { withCredentials: true },
+  { fallbackOnDisconnect: false }C 
+);
     socketRef.current = socket; hasStateRef.current = false; setConnection("connecting");
     const join = () => socket.emit("join_game", { code, playerName: session.name, role: "student", quizId: session.quizId });
     socket.on("connect", () => { setConnection("connected"); join(); });

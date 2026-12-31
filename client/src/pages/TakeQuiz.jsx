@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Clock, CheckCircle2, XCircle, Loader2, User, School, ArrowRight, ArrowLeft, AlertTriangle, Check, ListChecks, WifiOff, Info, BookOpen, RotateCcw } from "lucide-react";
-import api from "../utils/api";
+import api, { postKeepaliveWithFailover } from "../utils/api";
 import MathRenderer from "../components/MathRenderer";
 import { scheduleReviewItems } from "../utils/spacedReview";
 import QuizCalculator from "../components/QuizCalculator";
@@ -43,15 +43,7 @@ const findPendingCode = () => {
 };
 
 const postKeepalive = (path, payload) => {
-  try {
-    const base = (api.defaults.baseURL || "").replace(/\/$/, "");
-    fetch(`${base}${path}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-      keepalive: true,
-    }).catch(() => {});
-  } catch { /* best effort only */ }
+  postKeepaliveWithFailover(path, payload);
 };
 
 /* ---------- Small components ---------- */
