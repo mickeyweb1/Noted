@@ -183,7 +183,8 @@ export const getAdminStats = async (req, res, next) => {
     
     let totalStudents, activeStudents, inactiveStudents, recentStudents;
     let totalTeachers, activeTeachers, inactiveTeachers, recentTeachers;
-    let schoolName, inviteCode, totalPersonalUsers = 0, totalAdmins = 0;
+let schoolName, inviteCode;
+let totalPersonalUsers = 0, totalAdmins = 0, totalUsers = 0;
 
         // ✅ NEW: Handle Teacher-specific stats
     
@@ -225,6 +226,9 @@ export const getAdminStats = async (req, res, next) => {
 
       totalPersonalUsers = await User.countDocuments({ role: 'personal_user' }); 
       totalAdmins = await User.countDocuments({ role: { $in: ['school_admin', 'super_admin'] } });
+      // Total registered accounts across every role,
+// including inactive accounts and pending invites.
+totalUsers = await User.countDocuments({});
       
       recentStudents = await User.find({ role: 'student' }).select('fullName className schoolName createdAt').sort({ createdAt: -1 }).limit(5);
       recentTeachers = await User.find({ role: 'teacher' }).select('fullName schoolName createdAt').sort({ createdAt: -1 }).limit(5);
@@ -287,7 +291,8 @@ export const getAdminStats = async (req, res, next) => {
           totalStudents, activeStudents, inactiveStudents,
           totalTeachers, activeTeachers, inactiveTeachers, // ✅ ADDED: Safe teacher stats
           totalPersonalUsers, 
-          totalAdmins 
+          totalAdmins ,
+          totalUsers
         },
         recentStudents: recentStudents.map(s => ({ 
           id: s._id, name: s.fullName, class: s.className || 'N/A', 
