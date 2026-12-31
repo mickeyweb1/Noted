@@ -21,11 +21,11 @@ const app = (
 );
 const rootElement = document.getElementById("root");
 
-if (rootElement.dataset.notedPrerendered === "true") {
-  hydrateRoot(rootElement, app);
-} else {
-  createRoot(rootElement).render(app);
+if (!rootElement) {
+  throw new Error('Noted app root element "#root" was not found.');
 }
+
+createRoot(rootElement).render(app);
 
 // Register the Service Worker in production.
 if (import.meta.env.PROD && "serviceWorker" in navigator) {
