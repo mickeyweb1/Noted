@@ -5,12 +5,9 @@ import {
   CheckCircle2, XCircle, Zap, Award, Copy, Check, Plus, MoreVertical, 
   Ban, Eye, EyeOff, Loader2, Lock, Clock, X 
 } from "lucide-react";
-import { io } from "socket.io-client";
+import { createFailoverSocket } from "../utils/socket";
 import api from "../utils/api";
 import MathRenderer from "../components/MathRenderer";
-
-const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
-const socketUrl = apiUrl.replace(/\/api$/, "");
 
 const MIN_PLAYERS_TO_START = 2;
 const START_RETRY_MS = 5000;
