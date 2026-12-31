@@ -179,7 +179,7 @@ export default function GameShowLobby() {
 const socket = createFailoverSocket(
   "",
   { withCredentials: true },
-  { fallbackOnDisconnect: false }C 
+  { fallbackOnDisconnect: false }
 );
     socketRef.current = socket; hasStateRef.current = false; setConnection("connecting");
     const join = () => socket.emit("join_game", { code, playerName: session.name, role: "student", quizId: session.quizId });
