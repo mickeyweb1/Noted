@@ -157,7 +157,7 @@ try {
     const html = renderHead(template, route.path, pageMetadata)
       .replace(
         '<div id="root"></div>',
-        `<div id="root" data-noted-prerendered="true">${markup}</div>`,
+        `<div id="root">${markup}</div>`,
       );
     const outputDirectory = path.join(clientDirectory, "dist", route.path.replace(/^\//, ""));
     await mkdir(outputDirectory, { recursive: true });
