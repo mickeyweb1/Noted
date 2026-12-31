@@ -1,59 +1,83 @@
 
 import axios from "axios";
 
-// Create an Axios instance.
+const normalizeApiUrl = (value) =>
+  String(value || "").trim().replace(/\/+$/, "");
+
+const PRIMARY_API_URL = normalizeApiUrl(
+  import.meta.env.VITE_API_URL || "http://localhost:5000/api"
+);
+
+const BACKUP_API_URL = normalizeApiUrl(
+  import.meta.env.VITE_API_FALLBACK_URL || ""
+);
+
+// Every new page session starts by trying Render.
+let activeApiUrl = PRIMARY_API_URL;
+
 const api = axios.create({
-  baseURL:
-    import.meta.env.VITE_API_URL || "http://localhost:5000/api",
+  baseURL: activeApiUrl,
   withCredentials: true,
   timeout: 60000,
 });
 
-// Generate a unique session version.
-const newSessionVersion = () =>
-  globalThis.crypto?.randomUUID?.() ||
-  `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+export const getActiveApiBaseURL = () => activeApiUrl;
 
-// Get the initial token safely.
-const initialToken =
-  typeof window !== "undefined"
-    ? localStorage.getItem("userToken") ||
-      localStorage.getItem("token")
-    : null;
+export const getFallbackApiBaseURL = () => BACKUP_API_URL;
 
-// Attach the initial token immediately.
-if (initialToken) {
-  api.defaults.headers.common.Authorization = `Bearer ${initialToken}`;
-}
+export const setActiveApiBaseURL = (nextUrl) => {
+  const normalized = normalizeApiUrl(nextUrl);
 
-// Create a session version when a token exists.
-if (
-  typeof window !== "undefined" &&
-  initialToken &&
-  !localStorage.getItem("userSessionVersion")
-) {
-  localStorage.setItem(
-    "userSessionVersion",
-    newSessionVersion()
-  );
-}
+  if (
+    normalized !== PRIMARY_API_URL &&
+    normalized !== BACKUP_API_URL
+  ) {
+    return activeApiUrl;
+  }
 
-/* ------------------------------------------------------------------ */
-/* Request interceptor                                                 */
-/* ------------------------------------------------------------------ */
+  activeApiUrl = normalized;
+  api.defaults.baseURL = activeApiUrl;
 
+  return activeApiUrl;
+};
+
+// Do not retry normal application errors such as 401, 403,
+// 404, or 429. Those do not mean the hosting provider is down.
+const shouldFailover = (error, config) => {
+  if (axios.isCancel(error)) return false;
+
+  const method = String(config?.method || "get").toLowerCase();
+  const isReadOnly = ["get", "head", "options"].includes(method);
+  const status = error.response?.status;
+
+  // A request without a response may have a network problem.
+  // Only replay read-only requests to avoid duplicate writes.
+  if (!error.response) {
+    return isReadOnly;
+  }
+
+  // Gateway/service availability errors.
+  if ([502, 503, 504].includes(status)) {
+    return true;
+  }
+
+  // Other server errors: replay read-only requests only.
+  return status >= 500 && status <= 599 && isReadOnly;
+};
+
+// Request interceptor.
 api.interceptors.request.use(
   (config) => {
+    // Always use the currently selected backend.
+    config.baseURL = activeApiUrl;
+    config.headers = config.headers || {};
+
     const token =
       localStorage.getItem("userToken") ||
       localStorage.getItem("token");
 
-    // Ensure headers exist.
-    config.headers = config.headers || {};
-
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
-
       config.headers["X-Auth-Session"] =
         localStorage.getItem("userSessionVersion") || "";
     } else {
@@ -61,12 +85,6 @@ api.interceptors.request.use(
       delete config.headers["X-Auth-Session"];
     }
 
-    /*
-     * For FormData, allow the browser to set Content-Type
-     * so the multipart boundary is included correctly.
-     *
-     * For normal requests, use JSON.
-     */
     const isFormData =
       typeof FormData !== "undefined" &&
       config.data instanceof FormData;
@@ -82,17 +100,55 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-/* ------------------------------------------------------------------ */
-/* Response interceptor                                                */
-/* ------------------------------------------------------------------ */
-
+// Response interceptor.
 api.interceptors.response.use(
   (response) => response,
 
-  (error) => {
+  async (error) => {
+    const config = error.config || {};
+    const requestBase = normalizeApiUrl(
+      config.baseURL || PRIMARY_API_URL
+    );
+
+    const alreadyRetried =
+      config.__notedBackupAttempted === true;
+
+    // PRIMARY -> BACKUP
+    if (
+      BACKUP_API_URL &&
+      requestBase === PRIMARY_API_URL &&
+      !alreadyRetried &&
+      shouldFailover(error, config)
+    ) {
+      console.warn(
+        "[Noted Failover] Render unavailable. Switching to Railway."
+      );
+
+      setActiveApiBaseURL(BACKUP_API_URL);
+
+      config.__notedBackupAttempted = true;
+
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(
+          new CustomEvent("noted:backend-failover", {
+            detail: {
+              from: PRIMARY_API_URL,
+              to: BACKUP_API_URL,
+            },
+          })
+        );
+      }
+
+      return api.request({
+        ...config,
+        baseURL: BACKUP_API_URL,
+        __notedBackupAttempted: true,
+      });
+    }
+
     const responseMessage = error.response?.data?.message;
 
-    // Handle subscription and plan-limit errors globally.
+    // Preserve existing subscription/plan-limit handling.
     const isPlanLimit =
       typeof responseMessage === "string" &&
       /upgrade|not enough ai credits|plan allows|maximum of .*access codes|teachers need the school owner plan/i.test(
@@ -106,66 +162,58 @@ api.interceptors.response.use(
     ) {
       window.dispatchEvent(
         new CustomEvent("noted:plan-limit", {
-          detail: {
-            message: responseMessage,
-          },
+          detail: { message: responseMessage },
         })
       );
     }
 
-    const requestPath =
-      error.config?.url?.split("?")[0] || "";
+    // Preserve existing authentication-expiry handling.
+    const requestPath = config.url?.split("?")[0] || "";
 
     const isAuthEntryRequest =
       /\/auth\/(login|register|claim|validate-code)$/.test(
         requestPath
       );
 
-    const authorization =
-      error.config?.headers?.Authorization ||
-      error.config?.headers?.get?.("Authorization");
-
-    const requestToken =
-      typeof authorization === "string"
-        ? authorization.replace(/^Bearer\s+/i, "")
-        : "";
-
-    const requestSession =
-      error.config?.headers?.["X-Auth-Session"] ||
-      error.config?.headers?.get?.("X-Auth-Session");
-
-    const currentToken =
-      localStorage.getItem("userToken") ||
-      localStorage.getItem("token");
-
-    const currentSession =
-      localStorage.getItem("userSessionVersion");
-
-    /*
-     * Only expire the exact session that made this request.
-     *
-     * This prevents a delayed 401 from an older request
-     * from deleting a newer login session.
-     */
-    const isCurrentSession =
-      requestToken &&
-      requestToken === currentToken &&
-      requestSession === currentSession;
-
     if (
+      typeof window !== "undefined" &&
       error.response?.status === 401 &&
-      !isAuthEntryRequest &&
-      isCurrentSession
+      !isAuthEntryRequest
     ) {
-      localStorage.removeItem("userToken");
-      localStorage.removeItem("token");
-      localStorage.removeItem("userInfo");
-      localStorage.removeItem("user");
-      localStorage.removeItem("userSessionVersion");
+      const authorization =
+        config.headers?.Authorization ||
+        config.headers?.get?.("Authorization");
 
-      delete api.defaults.headers.common.Authorization;
+      const requestToken =
+        typeof authorization === "string"
+          ? authorization.replace(/^Bearer\s+/i, "")
+          : "";
 
-      if (typeof window !== "undefined") {
+      const requestSession =
+        config.headers?.["X-Auth-Session"] ||
+        config.headers?.get?.("X-Auth-Session");
+
+      const currentToken =
+        localStorage.getItem("userToken") ||
+        localStorage.getItem("token");
+
+      const currentSession =
+        localStorage.getItem("userSessionVersion");
+
+      const isCurrentSession =
+        requestToken &&
+        requestToken === currentToken &&
+        requestSession === currentSession;
+
+      if (isCurrentSession) {
+        localStorage.removeItem("userToken");
+        localStorage.removeItem("token");
+        localStorage.removeItem("userInfo");
+        localStorage.removeItem("user");
+        localStorage.removeItem("userSessionVersion");
+
+        delete api.defaults.headers.common.Authorization;
+
         window.dispatchEvent(
           new CustomEvent("noted:auth-expired", {
             detail: {
@@ -180,5 +228,37 @@ api.interceptors.response.use(
     return Promise.reject(error);
   }
 );
+
+// Best-effort page-exit submissions used by TakeQuiz.
+// Retry on explicit gateway/service errors only.
+export const postKeepaliveWithFailover = (path, payload) => {
+  const send = (baseUrl) =>
+    fetch(`${baseUrl}${path}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+      keepalive: true,
+      credentials: "include",
+    });
+
+  try {
+    send(activeApiUrl)
+      .then((response) => {
+        if (
+          BACKUP_API_URL &&
+          activeApiUrl === PRIMARY_API_URL &&
+          [502, 503, 504].includes(response.status)
+        ) {
+          setActiveApiBaseURL(BACKUP_API_URL);
+          return send(BACKUP_API_URL);
+        }
+
+        return response;
+      })
+      .catch(() => {});
+  } catch {
+    // Best effort only.
+  }
+};
 
 export default api;
