@@ -47,6 +47,18 @@ const isReadOnlyRequest = (config) => {
   return ["get", "head", "options"].includes(method);
 };
 
+const isLoginRequest = (config) => {
+  const method = String(config?.method || "").toLowerCase();
+  const requestPath = String(config?.url || "")
+    .split("?")[0]
+    .replace(/\/+$/, "");
+
+  return (
+    method === "post" &&
+    /(?:^|\/)auth\/login$/i.test(requestPath)
+  );
+};
+
 const shouldSwitchBackend = (error) => {
   if (axios.isCancel(error)) return false;
 
@@ -135,17 +147,22 @@ api.interceptors.response.use(
         );
       }
 
-      // Only retry requests that are safe to repeat.
-      if (isReadOnlyRequest(config)) {
-        return api.request({
-          ...config,
-          baseURL: BACKUP_API_URL,
-          __notedBackupAttempted: true,
-        });
-      }
+      // Automatically retry read-only requests and login on the backup.
+const canRetryOnBackup =
+  isReadOnlyRequest(config) || isLoginRequest(config);
 
-      // POST, PUT, PATCH and DELETE are not replayed.
-      return Promise.reject(error);
+if (canRetryOnBackup) {
+  console.warn("[Noted Failover] Retrying request on Railway.");
+
+  return api.request({
+    ...config,
+    baseURL: BACKUP_API_URL,
+    __notedBackupAttempted: true,
+  });
+}
+
+// Other POST, PUT, PATCH and DELETE requests are not replayed.
+return Promise.reject(error);
     }
 
     const responseMessage = error.response?.data?.message;
