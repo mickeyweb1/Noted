@@ -41,28 +41,22 @@ export const setActiveApiBaseURL = (nextUrl) => {
   return activeApiUrl;
 };
 
-// Do not retry normal application errors such as 401, 403,
-// 404, or 429. Those do not mean the hosting provider is down.
-const shouldFailover = (error, config) => {
+const isReadOnlyRequest = (config) => {
+  const method = String(config?.method || "get").toLowerCase();
+
+  return ["get", "head", "options"].includes(method);
+};
+
+const shouldSwitchBackend = (error) => {
   if (axios.isCancel(error)) return false;
 
-  const method = String(config?.method || "get").toLowerCase();
-  const isReadOnly = ["get", "head", "options"].includes(method);
-  const status = error.response?.status;
+  // Network failure: no response received.
+  if (!error.response) return true;
 
-  // A request without a response may have a network problem.
-  // Only replay read-only requests to avoid duplicate writes.
-  if (!error.response) {
-    return isReadOnly;
-  }
+  const status = error.response.status;
 
-  // Gateway/service availability errors.
-  if ([502, 503, 504].includes(status)) {
-    return true;
-  }
-
-  // Other server errors: replay read-only requests only.
-  return status >= 500 && status <= 599 && isReadOnly;
+  // Gateway or service availability errors.
+  return [502, 503, 504].includes(status);
 };
 
 // Request interceptor.
@@ -106,6 +100,7 @@ api.interceptors.response.use(
 
   async (error) => {
     const config = error.config || {};
+
     const requestBase = normalizeApiUrl(
       config.baseURL || PRIMARY_API_URL
     );
@@ -113,20 +108,21 @@ api.interceptors.response.use(
     const alreadyRetried =
       config.__notedBackupAttempted === true;
 
-    // PRIMARY -> BACKUP
-    if (
+    const isPrimaryRequest =
+      requestBase === PRIMARY_API_URL;
+
+    const shouldSwitch =
       BACKUP_API_URL &&
-      requestBase === PRIMARY_API_URL &&
+      isPrimaryRequest &&
       !alreadyRetried &&
-      shouldFailover(error, config)
-    ) {
+      shouldSwitchBackend(error);
+
+    if (shouldSwitch) {
       console.warn(
         "[Noted Failover] Render unavailable. Switching to Railway."
       );
 
       setActiveApiBaseURL(BACKUP_API_URL);
-
-      config.__notedBackupAttempted = true;
 
       if (typeof window !== "undefined") {
         window.dispatchEvent(
@@ -139,11 +135,17 @@ api.interceptors.response.use(
         );
       }
 
-      return api.request({
-        ...config,
-        baseURL: BACKUP_API_URL,
-        __notedBackupAttempted: true,
-      });
+      // Only retry requests that are safe to repeat.
+      if (isReadOnlyRequest(config)) {
+        return api.request({
+          ...config,
+          baseURL: BACKUP_API_URL,
+          __notedBackupAttempted: true,
+        });
+      }
+
+      // POST, PUT, PATCH and DELETE are not replayed.
+      return Promise.reject(error);
     }
 
     const responseMessage = error.response?.data?.message;
@@ -215,12 +217,14 @@ api.interceptors.response.use(
         delete api.defaults.headers.common.Authorization;
 
         window.dispatchEvent(
-          new CustomEvent("noted:auth-expired", {
-            detail: {
-              token: requestToken,
-              session: requestSession,
-            },
-          })
+          new CustomEvent("noted:auth-expired",
+            {
+              detail: {
+                token: requestToken,
+                session: requestSession,
+              },
+            }
+          )
         );
       }
     }
@@ -229,36 +233,56 @@ api.interceptors.response.use(
   }
 );
 
-// Best-effort page-exit submissions used by TakeQuiz.
-// Retry on explicit gateway/service errors only.
+// Best-effort page-exit submissions.
+// Never replay a POST request automatically.
 export const postKeepaliveWithFailover = (path, payload) => {
+  const requestBase = activeApiUrl;
+
   const send = (baseUrl) =>
     fetch(`${baseUrl}${path}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+      },
       body: JSON.stringify(payload),
       keepalive: true,
       credentials: "include",
     });
 
   try {
-    send(activeApiUrl)
+    send(requestBase)
       .then((response) => {
         if (
           BACKUP_API_URL &&
-          activeApiUrl === PRIMARY_API_URL &&
+          requestBase === PRIMARY_API_URL &&
           [502, 503, 504].includes(response.status)
         ) {
+          console.warn(
+            "[Noted Failover] Keepalive request failed. Switching backend for future requests."
+          );
+
           setActiveApiBaseURL(BACKUP_API_URL);
-          return send(BACKUP_API_URL);
         }
 
         return response;
       })
-      .catch(() => {});
+      .catch(() => {
+        if (
+          BACKUP_API_URL &&
+          requestBase === PRIMARY_API_URL
+        ) {
+          console.warn(
+            "[Noted Failover] Keepalive network failure. Switching backend for future requests."
+          );
+
+          setActiveApiBaseURL(BACKUP_API_URL);
+        }
+      });
   } catch {
     // Best effort only.
   }
 };
 
 export default api;
+
+
